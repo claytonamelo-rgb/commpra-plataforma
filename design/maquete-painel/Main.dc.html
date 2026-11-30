@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel de preços de combustíveis</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.num{font-variant-numeric:tabular-nums}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#525A66;min-width:110px}
+.chip{font:inherit;font-size:14px;font-weight:500;min-height:36px;padding:6px 14px;border-radius:999px;border:1px solid #D5D9E0;background:#FFFFFF;color:#1F2530;cursor:pointer}
+.chip:hover{border-color:#8A93A3}
+.chip.on{background:#12161C;border-color:#12161C;color:#FFFFFF}
+.chip.sm{min-height:34px;padding:4px 0;width:46px;border-radius:8px;font-size:13px}
+.seg{display:inline-flex;padding:3px;background:#E8EBF0;border-radius:10px;gap:2px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:14px;font-weight:600;min-height:38px;padding:6px 16px;border:0;border-radius:8px;background:transparent;color:#3A424E;cursor:pointer}
+.seg button.on{background:#FFFFFF;color:#12161C;box-shadow:0 1px 2px rgba(18,22,28,.15)}
+.card{background:#FFFFFF;border:1px solid #E1E4EA;border-radius:14px}
+.up{color:#B4400C}.down{color:#1D4ED8}.flat{color:#525A66}
+.btn{font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:8px 16px;border-radius:10px;border:1px solid #D5D9E0;background:#FFFFFF;color:#12161C;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn.primary{background:#1D4ED8;border-color:#1D4ED8;color:#FFFFFF}
+.munitem{font:inherit;font-size:14px;text-align:left;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:#1F2530;cursor:pointer;min-height:40px}
+.munitem:hover{background:#F0F2F5}
+.munitem.on{background:#E6EDFC;color:#1E3A8A;font-weight:600}
+.rank{font:inherit;width:100%;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:#1F2530}
+.rank:hover{background:#F4F5F7}
+.rank.on{background:#E6EDFC}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12px;font-weight:600;color:#525A66;text-align:right;padding:10px 12px;border-bottom:1px solid #E1E4EA;white-space:nowrap}
+td{text-align:right;padding:10px 12px;border-bottom:1px solid #EEF0F3;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+input[type=date],input[type=search]{font:inherit;font-size:14px;min-height:38px;padding:6px 10px;border:1px solid #D5D9E0;border-radius:8px;background:#FFFFFF;color:#12161C}
+.tick{position:absolute;font-size:11px;color:#525A66;white-space:nowrap;pointer-events:none}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
+.badge.est{background:#FCEBDD;color:#8A3208;border:1px dashed #C2410C}
+.badge.of{background:#E6F3F1;color:#0B5C55}
+</style>
+</helmet>
+<div style="min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: #12161C; background: #F4F5F7; display: flex; flex-wrap: wrap; align-items: stretch">
+
+  <!-- Barra lateral -->
+  <aside aria-label="Navegação" style="flex: 1 1 240px; max-width: 100%; box-sizing: border-box; background: #12161C; color: #FFFFFF; padding: 20px 14px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#1D4ED8"></rect><path d="M8 19 L12 13 L16 16 L20 9" fill="none" stroke="#FFFFFF" style="stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"></path></svg>
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 18px">[NOME DO APP]</span>
+    </div>
+
+    <nav aria-label="Módulos" style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8A93A3; padding: 0 10px 6px">Módulos</span>
+      <a href="#" aria-current="page" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; background: rgba(255,255,255,.12); color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 14l4-5 3 3 3-5 4 4" fill="none" stroke="currentColor" style="stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"></path><path d="M2 16h14" fill="none" stroke="currentColor" style="stroke-width: 1.6; stroke-linecap: round"></path></svg>Preços</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #C7CCD4; text-decoration: none; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15V9M7 15V5M11 15V8M15 15V3" fill="none" stroke="currentColor" style="stroke-width: 1.8; stroke-linecap: round"></path></svg>Volumes</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #C7CCD4; text-decoration: none; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 6h11l-3-3M16 12H5l3 3" fill="none" stroke="currentColor" style="stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"></path></svg>Movimentação</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #C7CCD4; text-decoration: none; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 4.5h9v8h-9zM10.5 7.5h3.5l2.5 3v2h-6" fill="none" stroke="currentColor" style="stroke-width: 1.5; stroke-linejoin: round"></path><circle cx="5" cy="14" r="1.6" fill="#12161C" stroke="currentColor" style="stroke-width: 1.5"></circle><circle cx="13" cy="14" r="1.6" fill="#12161C" stroke="currentColor" style="stroke-width: 1.5"></circle></svg>Logística</a>
+    </nav>
+
+    <div style="height: 1px; background: rgba(255,255,255,.1)"></div>
+
+    <nav aria-label="Conta e ajuda" style="display: flex; flex-direction: column; gap: 2px">
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #C7CCD4; text-decoration: none; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 12V8a4.5 4.5 0 0 1 9 0v4l1.3 1.5H3.2L4.5 12ZM7.3 16h3.4" fill="none" stroke="currentColor" style="stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"></path></svg>Alertas</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #C7CCD4; text-decoration: none; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3.5h4.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 0-1.5-1.5H3zM15 3.5h-4.5A1.5 1.5 0 0 0 9 5v10a1.5 1.5 0 0 1 1.5-1.5H15z" fill="none" stroke="currentColor" style="stroke-width: 1.5; stroke-linejoin: round"></path></svg>Metodologias</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #C7CCD4; text-decoration: none; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="6.5" r="3" fill="none" stroke="currentColor" style="stroke-width: 1.5"></circle><path d="M3.5 15.5c.8-2.6 3-4 5.5-4s4.7 1.4 5.5 4" fill="none" stroke="currentColor" style="stroke-width: 1.5; stroke-linecap: round"></path></svg>Minha conta</a>
+    </nav>
+
+    <div style="margin-top: auto; padding: 12px 10px 0; border-top: 1px solid rgba(255,255,255,.1); display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #C7CCD4">
+      <span style="font-weight: 600; color: #FFFFFF">Dados atualizados</span>
+      <span>{{sideRev}}</span>
+      <span>{{sideDist}}</span>
+      <span>Próxima publicação ANP: até 31/12/2026</span>
+    </div>
+  </aside>
+
+  <div style="flex: 999 1 560px; min-width: 0">
+  <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+    <main style="max-width: 1320px; margin: 0 auto; padding: 48px 24px; font-size: 16px; color: #525A66">{{loadMsg}}</main>
+  </sc-if>
+  <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
+  <main style="max-width: 1320px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <nav aria-label="Geografia selecionada" style="font-size: 13px; color: #525A66">{{crumb}}</nav>
+        <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -0.01em">{{titleText}}</h1>
+        <p style="margin: 0; font-size: 14px; color: #525A66">{{subtitleText}}</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button class="btn"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" style="stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"></path></svg>Exportar CSV</button>
+        <button class="btn"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8L4 11ZM6.5 14h3" fill="none" stroke="currentColor" style="stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"></path></svg>Criar alerta de preço</button>
+        <button class="btn primary">Salvar esta visão</button>
+      </div>
+    </div>
+
+    <!-- Filtros -->
+    <section class="card" aria-label="Filtros" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+        <span class="lbl">Geografia</span>
+        <div class="seg" role="group" aria-label="Nível geográfico">
+          <sc-for list="{{levels}}" as="lv" hint-placeholder-count="4">
+            <button class="{{lv.cls}}" onClick="{{lv.pick}}" aria-pressed="{{lv.pressed}}">{{lv.l}}</button>
+          </sc-for>
+        </div>
+      </div>
+
+      <sc-if value="{{isReg}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <span class="lbl">Região</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <sc-for list="{{regionChips}}" as="c" hint-placeholder-count="5">
+              <button class="{{c.cls}}" onClick="{{c.pick}}">{{c.l}}</button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isUf}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+          <span class="lbl" style="padding-top: 8px">Estado (UF)</span>
+          <div style="display: flex; flex-direction: column; gap: 8px; flex: 1 1 600px; min-width: 0">
+            <sc-for list="{{ufGroups}}" as="g" hint-placeholder-count="5">
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                <span style="font-size: 12px; color: #525A66; width: 96px">{{g.name}}</span>
+                <sc-for list="{{g.ufs}}" as="u" hint-placeholder-count="5">
+                  <button class="{{u.cls}}" onClick="{{u.pick}}" title="{{u.full}}">{{u.l}}</button>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isMun}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+          <label class="lbl" for="busca-mun" style="padding-top: 10px">Município</label>
+          <div style="display: flex; flex-direction: column; gap: 8px; flex: 1 1 420px; max-width: 560px; min-width: 0">
+            <input id="busca-mun" type="search" placeholder="Buscar entre os municípios pesquisados pela ANP…" value="{{q}}" onChange="{{onQ}}">
+            <div style="display: flex; flex-direction: column; max-height: 200px; overflow-y: auto; border: 1px solid #E1E4EA; border-radius: 10px; padding: 4px">
+              <sc-for list="{{munList}}" as="m" hint-placeholder-count="6">
+                <button class="{{m.cls}}" onClick="{{m.pick}}">{{m.l}}</button>
+              </sc-for>
+              <sc-if value="{{munEmpty}}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 14px; color: #525A66; padding: 10px 12px">Nenhum município encontrado.</span>
+              </sc-if>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <div style="height: 1px; background: #EEF0F3"></div>
+
+      <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+        <span class="lbl">Combustível</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <sc-for list="{{fuelChips}}" as="f" hint-placeholder-count="5">
+            <button class="{{f.cls}}" onClick="{{f.pick}}">{{f.l}}</button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+        <span class="lbl">Período</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <sc-for list="{{winChips}}" as="w" hint-placeholder-count="5">
+            <button class="{{w.cls}}" onClick="{{w.pick}}">{{w.l}}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: #3A424E">
+          <label for="data-de">De</label>
+          <input id="data-de" type="date" value="{{fromIso}}" min="{{minIso}}" max="{{maxIso}}" onChange="{{onFrom}}">
+          <span>até {{endTxt}}</span>
+          <span style="color: #525A66">({{nWeeksText}})</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPIs -->
+    <section aria-label="Indicadores da última semana" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+      <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+        <div class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; {{k.cardStyle}}">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <span style="width: 10px; height: 10px; border-radius: 3px; background: {{k.color}}"></span>
+            <span style="font-size: 13px; font-weight: 600; color: #3A424E">{{k.title}}</span>
+            <sc-if value="{{k.est}}" hint-placeholder-val="{{ false }}"><span class="badge est">Estimativa</span></sc-if>
+          </div>
+          <div class="num" style="display: flex; align-items: baseline; gap: 6px">
+            <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -0.01em">{{k.value}}</span>
+            <span style="font-size: 13px; color: #525A66">{{k.unit}}</span>
+          </div>
+          <div class="num" style="font-size: 13px; display: flex; flex-direction: column; gap: 2px">
+            <span class="{{k.d1cls}}">{{k.d1}}</span>
+            <span style="color: #525A66">{{k.d2}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+
+    <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start">
+
+      <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+        <section class="card" aria-label="Evolução dos preços" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Preço médio semanal ({{unit}})</h2>
+            <div style="display: flex; gap: 16px; font-size: 14px; flex-wrap: wrap; align-items: center">
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><input type="checkbox" checked="{{showRev}}" onChange="{{togRev}}"><span style="width: 16px; height: 3px; background: #1D4ED8; border-radius: 2px"></span>Revenda (posto)</label>
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><input type="checkbox" checked="{{showDist}}" onChange="{{togDist}}"><span style="width: 16px; height: 3px; background: #C2410C; border-radius: 2px"></span>Distribuição</label>
+            </div>
+          </div>
+          <div style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: #3A424E">
+            <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="22" height="6" aria-hidden="true"><path d="M1 3h20" stroke="#C2410C" style="stroke-width: 2.4"></path></svg>Oficial ANP</span>
+            <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="22" height="6" aria-hidden="true"><path d="M1 3h20" stroke="#C2410C" style="stroke-width: 2.4; stroke-dasharray: 4 3"></path></svg>Estimativa</span>
+          </div>
+
+          <div class="num" style="font-size: 13px; color: #3A424E; background: #F4F5F7; border-radius: 8px; padding: 8px 12px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center">
+            <strong style="font-weight: 600">{{hv.week}}</strong>
+            <sc-if value="{{hv.est}}" hint-placeholder-val="{{ false }}"><span class="badge est">Estimativa</span></sc-if>
+            <span style="color: #1D4ED8">Revenda {{hv.rev}}</span>
+            <span style="color: #C2410C">Distribuição {{hv.dist}}</span>
+            <span style="color: #0F766E">Margem {{hv.margin}}</span>
+          </div>
+
+          <div style="position: relative; cursor: crosshair" onMouseMove="{{onMove}}" onMouseLeave="{{onLeave}}" role="img" aria-label="{{chartAria}}">
+            <svg viewBox="0 0 800 280" style="display: block; width: 100%; height: auto" aria-hidden="true">
+              <path d="{{grid}}" fill="none" stroke="#E6E9EE" style="stroke-width: 1"></path>
+              <line x1="{{estX}}" x2="{{estX}}" y1="12" y2="250" stroke="#C2410C" style="stroke-width: 1; stroke-dasharray: 2 3"></line>
+              <sc-if value="{{showDist}}" hint-placeholder-val="{{ true }}">
+                <path d="{{distPath}}" fill="none" stroke="#C2410C" style="stroke-width: 2.2; stroke-linejoin: round"></path>
+                <path d="{{distEstPath}}" fill="none" stroke="#C2410C" style="stroke-width: 2.4; stroke-dasharray: 6 4; stroke-linejoin: round"></path>
+              </sc-if>
+              <sc-if value="{{showRev}}" hint-placeholder-val="{{ true }}">
+                <path d="{{revPath}}" fill="none" stroke="#1D4ED8" style="stroke-width: 2.4; stroke-linejoin: round"></path>
+              </sc-if>
+              <line x1="{{hx}}" x2="{{hx}}" y1="12" y2="250" stroke="#8A93A3" style="stroke-width: 1; stroke-dasharray: 3 3"></line>
+              <sc-if value="{{hRevOn}}" hint-placeholder-val="{{ true }}">
+                <circle cx="{{hx}}" cy="{{hRevY}}" r="4.5" fill="#FFFFFF" stroke="#1D4ED8" style="stroke-width: 2.4"></circle>
+              </sc-if>
+              <sc-if value="{{hDistOn}}" hint-placeholder-val="{{ true }}">
+                <circle cx="{{hx}}" cy="{{hDistY}}" r="4.5" fill="#FFFFFF" stroke="#C2410C" style="stroke-width: 2.4"></circle>
+              </sc-if>
+            </svg>
+            <span class="tick" style="{{estLabelPos}}; color: #8A3208; font-weight: 600">Estimativa →</span>
+            <sc-for list="{{yTicks}}" as="t" hint-placeholder-count="5">
+              <span class="tick num" style="{{t.pos}}">{{t.l}}</span>
+            </sc-for>
+            <sc-for list="{{xTicks}}" as="t" hint-placeholder-count="6">
+              <span class="tick num" style="{{t.pos}}">{{t.l}}</span>
+            </sc-for>
+          </div>
+          <sc-if value="{{noDist}}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 13px; color: #8A3208">{{noteTxt}}</span>
+          </sc-if>
+        </section>
+
+        <section class="card" aria-label="Margem bruta do posto" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Margem bruta do posto ({{unit}})</h2>
+            <span class="num" style="font-size: 13px; color: #525A66">Revenda − distribuição · média no período: <strong style="color: #0F766E">{{mAvg}}</strong></span>
+          </div>
+          <div style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: #3A424E">
+            <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 12px; background: #0F766E; border-radius: 1px"></span>Oficial</span>
+            <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 12px; border: 1.5px dashed #0F766E; background: #E3F1EF; border-radius: 1px; box-sizing: border-box"></span>Estimativa</span>
+          </div>
+          <div style="position: relative; cursor: crosshair" onMouseMove="{{onMove}}" onMouseLeave="{{onLeave}}" role="img" aria-label="{{marginAria}}">
+            <svg viewBox="0 0 800 140" style="display: block; width: 100%; height: auto" aria-hidden="true">
+              <path d="{{mGrid}}" fill="none" stroke="#E6E9EE" style="stroke-width: 1"></path>
+              <path d="{{mBars}}" fill="#0F766E" style="opacity: 0.85"></path>
+              <path d="{{mBarsEst}}" fill="#E3F1EF" stroke="#0F766E" style="stroke-width: 1.5; stroke-dasharray: 3 2"></path>
+              <rect x="{{mhx}}" y="{{mhy}}" width="{{mbw}}" height="{{mhh}}" fill="none" stroke="#12161C" style="stroke-width: 2"></rect>
+            </svg>
+            <sc-for list="{{mTicks}}" as="t" hint-placeholder-count="3">
+              <span class="tick num" style="{{t.pos}}">{{t.l}}</span>
+            </sc-for>
+          </div>
+        </section>
+
+        <section class="card" aria-label="Tabela semanal" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Dados semanais</h2>
+            <span style="font-size: 13px; color: #525A66">Últimas 8 semanas do período · {{unit}}</span>
+          </div>
+          <div style="overflow-x: auto">
+            <table class="num">
+              <thead>
+                <tr><th scope="col">Semana</th><th scope="col">Distribuição</th><th scope="col">Revenda média</th><th scope="col">Distribuição média</th><th scope="col">Margem bruta</th><th scope="col">Margem %</th><th scope="col">Postos</th></tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+                  <tr><td>{{r.week}}</td><td><span class="{{r.badgeCls}}">{{r.badge}}</span></td><td style="font-weight: 600; color: #1D4ED8">{{r.rev}}</td><td style="color: #C2410C">{{r.dist}}</td><td style="font-weight: 600; color: #0F766E">{{r.margin}}</td><td>{{r.pct}}</td><td>{{r.postos}}</td></tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <aside class="card" aria-label="Comparativo" style="flex: 1 1 320px; min-width: 0; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 0 4px">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">{{rankTitle}}</h2>
+          <span style="font-size: 13px; color: #525A66">{{rankSub}}</span>
+        </div>
+        <div class="seg" role="group" aria-label="Métrica do comparativo" style="align-self: flex-start">
+          <sc-for list="{{rankMetrics}}" as="rm" hint-placeholder-count="2">
+            <button class="{{rm.cls}}" onClick="{{rm.pick}}">{{rm.l}}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <sc-for list="{{rank}}" as="it" hint-placeholder-count="8">
+            <button class="{{it.cls}}" onClick="{{it.pick}}">
+              <span style="display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 14px">
+                <span><span class="num" style="color: #525A66; display: inline-block; width: 26px">{{it.pos}}</span>{{it.name}}</span>
+                <span class="num" style="font-weight: 600">{{it.val}}</span>
+              </span>
+              <span style="display: block; height: 6px; width: 100%; background: #EEF0F3; border-radius: 3px">
+                <span style="display: block; height: 6px; border-radius: 3px; {{it.bar}}"></span>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+        <span style="font-size: 12px; color: #525A66; padding: 0 4px">{{rankNote}}</span>
+      </aside>
+    </div>
+
+    <footer style="font-size: 12px; color: #525A66; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0 24px">
+      <span>Fonte: ANP – Levantamento de Preços de Combustíveis e Preços de Distribuição. Estimativas e probabilidade de ±5%: [NOME DO APP], ver "Metodologias".</span>
+      <span>Dados reais da base em {{endTxt}}.</span>
+    </footer>
+  </main>
+  </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2600}}'>
+var FUELS = [
+  { id: 'gasolina_comum', l: 'Gasolina comum', unit: 'R$/l' },
+  { id: 'gasolina_aditivada', l: 'Gasolina aditivada', unit: 'R$/l' },
+  { id: 'etanol', l: 'Etanol hidratado', unit: 'R$/l' },
+  { id: 'diesel_s10', l: 'Diesel S10', unit: 'R$/l' },
+  { id: 'diesel_s500', l: 'Diesel S500', unit: 'R$/l' }
+];
+// Dados reais exportados por design/maquete-painel/exportar_dados.py (enviados como assets do canvas)
+var URLS = {
+  locais: '/_blob/21c15ba6cb39f4922b44385c5160cf8a',
+  gasolina_comum: '/_blob/62840491a0660ed0e538d0b259e1fd64',
+  gasolina_aditivada: '/_blob/0161ffb000a4618c7932d5f97a6f9d82',
+  etanol: '/_blob/5555782675d01f33f03f7a1862dfa8a6',
+  diesel_s10: '/_blob/d38fc43851ef12c39711ad8f5948ffe6',
+  diesel_s500: '/_blob/4599a2edc3e6c2ea93075b9c6cf12a9e'
+};
+var REGIONS = [['N', 'Norte'], ['NE', 'Nordeste'], ['CO', 'Centro-Oeste'], ['SE', 'Sudeste'], ['S', 'Sul']];
+var REGNAME = {}; REGIONS.forEach(function (r) { REGNAME[r[0]] = r[1]; });
+var DAY = 86400000;
+var MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+var W = 800, H = 280, PL = 56, PR = 14, PT = 12, PB = 30, MH = 140, MPB = 24;
+var RANK_MAX = 15;
+
+function fmt(v) { return v.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); }
+function fmt2(v) { return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function pct(v) { return v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'; }
+function rs(v) { return v == null ? '—' : 'R$ ' + fmt(v); }
+function f3(v) { return v == null ? '—' : fmt(v); }
+function probTxt(v) { return v == null ? '—' : v >= 99.5 ? '> 99%' : pct(v); }
+function sgn(v, f) { return (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v)); }
+function dcls(v) { return Math.abs(v) < 0.005 ? 'flat' : v > 0 ? 'up' : 'down'; }
+function dm(d) { return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
+function dmy(d) { return dm(d) + '/' + d.getUTCFullYear(); }
+function iso(d) { return d.toISOString().slice(0, 10); }
+function norm(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.cache = {}; this.data = {}; this.pend = {}; this.geo = null; this.err = null;
+    this.state = { level: 'UF', region: 'SE', uf: 'SP', mun: '3550308', fuel: 'gasolina_comum', win: 26,
+      showRev: true, showDist: true, hover: null, rankMetric: 'margin', q: '', tick: 0 };
+    var self = this;
+    fetch(URLS.locais).then(function (r) { return r.json(); }).then(function (j) { self.indexar(j); self.setState({ tick: Date.now() }); })
+      .catch(function (e) { self.err = String(e); self.setState({ tick: Date.now() }); });
+    this.carregar(this.state.fuel);
+  }
+
+  carregar(fid) {
+    var self = this;
+    if (this.data[fid] || this.pend[fid]) return;
+    this.pend[fid] = true;
+    fetch(URLS[fid]).then(function (r) { return r.json(); })
+      .then(function (j) { self.data[fid] = j; self.setState({ tick: Date.now() }); })
+      .catch(function (e) { self.err = String(e); self.setState({ tick: Date.now() }); });
+  }
+
+  indexar(locais) {
+    var g = { ufs: [], uf: {}, munByUf: {}, mun: {}, all: [] };
+    locais.forEach(function (l) {
+      if (l.nivel === 'uf') { var u = { sigla: l.id, nome: l.nome, reg: l.regiao }; g.ufs.push(u); g.uf[l.id] = u; }
+      if (l.nivel === 'municipio') { var m = { id: l.id, name: l.nome, uf: l.uf }; g.mun[l.id] = m; g.all.push(m); (g.munByUf[l.uf] = g.munByUf[l.uf] || []).push(m); }
+    });
+    g.all.sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); });
+    this.geo = g;
+  }
+
+  // Série semanal do local: revenda, distribuição (oficial ou estimada), margem, postos
+  serie(lid, fid) {
+    var ck = fid + '|' + lid;
+    if (this.cache[ck]) return this.cache[ck];
+    var D = this.data[fid], o = D.loc[lid];
+    var out = [];
+    for (var i = 0; i < D.n; i++) {
+      var r = o && o.r[i] != null ? o.r[i] / 1000 : null;
+      var d = o && o.d[i] != null ? o.d[i] / 1000 : null;
+      out.push({ rev: r, dist: d, margin: r != null && d != null ? r - d : null, postos: o ? o.k[i] : null, est: i >= D.est });
+    }
+    out.p5 = o ? o.p : null;
+    out.temDist = !!o && o.d.some(function (v) { return v != null; });
+    this.cache[ck] = out;
+    return out;
+  }
+
+  geoKey() {
+    var s = this.state;
+    if (s.level === 'BR') return 'BR';
+    if (s.level === 'REG') return 'REG_' + s.region;
+    if (s.level === 'UF') return s.uf;
+    return s.mun;
+  }
+
+  setUf(sigla) { var u = this.geo.uf[sigla], ms = this.geo.munByUf[sigla] || []; this.setState({ uf: sigla, region: u.reg, mun: ms.length ? ms[0].id : this.state.mun, hover: null }); }
+
+  renderVals() {
+    var self = this, s = this.state;
+    var D = this.data[s.fuel];
+    if (this.err || !this.geo || !D) {
+      return { loading: true, ready: false, loadMsg: this.err ? 'Não foi possível carregar os dados: ' + this.err : 'Carregando dados da ANP…',
+        sideRev: 'Revenda: —', sideDist: 'Distribuição oficial: —' };
+    }
+    var G = this.geo;
+    var fuel = FUELS.filter(function (x) { return x.id === s.fuel; })[0];
+    var unit = fuel.unit;
+    var TOTAL = D.n, NEST = TOTAL - D.est;
+    var END = Date.parse(D.fim + 'T00:00:00Z');
+    var weekEnd = function (i) { return new Date(END - (TOTAL - 1 - i) * 7 * DAY); };
+    var all = this.serie(this.geoKey(), s.fuel);
+    var N = Math.max(NEST + 2, Math.min(TOTAL, s.win));
+    var off = TOTAL - N;
+    var d = all.slice(off);
+    var iLastOf = N - NEST - 1;
+    var last = d[N - 1], prev = d[N - 2], lastOf = d[iLastOf];
+    var ufRow = G.uf[s.uf];
+    var munRow = G.mun[s.mun];
+    var lastE = weekEnd(TOTAL - 1), lastS = new Date(lastE.getTime() - 6 * DAY), ofE = weekEnd(D.est - 1);
+    var semTxt = 'semana de ' + dm(lastS) + ' a ' + dm(lastE);
+
+    var crumb, titleText, geoName;
+    if (s.level === 'BR') { crumb = 'Brasil'; titleText = 'Brasil'; geoName = 'Brasil'; }
+    else if (s.level === 'REG') { crumb = 'Brasil › ' + REGNAME[s.region]; titleText = 'Região ' + REGNAME[s.region]; geoName = titleText; }
+    else if (s.level === 'UF') { crumb = 'Brasil › ' + REGNAME[ufRow.reg] + ' › ' + ufRow.nome; titleText = ufRow.nome + ' (' + ufRow.sigla + ')'; geoName = ufRow.nome; }
+    else { var mu = G.uf[munRow.uf]; crumb = 'Brasil › ' + REGNAME[mu.reg] + ' › ' + mu.nome + ' › ' + munRow.name; titleText = munRow.name + ' – ' + munRow.uf; geoName = titleText; }
+    var subtitleText = fuel.l + ' · ' + N + ' semanas · preços ao consumidor, de distribuição e margem bruta do posto';
+
+    var levels = [['BR', 'Brasil'], ['REG', 'Região'], ['UF', 'UF'], ['MUN', 'Município']].map(function (p) {
+      return { l: p[1], cls: s.level === p[0] ? 'on' : '', pressed: s.level === p[0] ? 'true' : 'false', pick: function () { self.setState({ level: p[0], hover: null }); } };
+    });
+    var regionChips = REGIONS.map(function (rg) { return { l: rg[1], cls: 'chip' + (s.region === rg[0] ? ' on' : ''), pick: function () { self.setState({ region: rg[0], hover: null }); } }; });
+    var ufGroups = REGIONS.map(function (rg) {
+      return { name: rg[1], ufs: G.ufs.filter(function (u) { return u.reg === rg[0]; }).map(function (u) {
+        return { l: u.sigla, full: u.nome, cls: 'chip sm' + (s.uf === u.sigla ? ' on' : ''), pick: function () { self.setUf(u.sigla); } };
+      }) };
+    });
+    var qn = norm(s.q || '');
+    var munMatches = qn ? G.all.filter(function (m) { return norm(m.name + ' ' + m.uf).indexOf(qn) >= 0; })
+      : (G.munByUf[s.uf] || []).concat(G.all.filter(function (m) { return m.uf !== s.uf; }));
+    var munList = munMatches.slice(0, 40).map(function (m) {
+      return { l: m.name + ' – ' + m.uf, cls: 'munitem' + (m.id === s.mun ? ' on' : ''), pick: function () { self.setState({ uf: m.uf, region: G.uf[m.uf].reg, mun: m.id, hover: null }); } };
+    });
+    var fuelChips = FUELS.map(function (x) { return { l: x.l, cls: 'chip' + (s.fuel === x.id ? ' on' : ''), pick: function () { self.carregar(x.id); self.setState({ fuel: x.id, hover: null }); } }; });
+    var wins = [[13, '3 meses'], [26, '6 meses'], [52, '12 meses'], [104, '2 anos'], [260, '5 anos']];
+    var winChips = wins.map(function (w) { return { l: w[1], cls: 'chip' + (s.win === w[0] ? ' on' : ''), pick: function () { self.setState({ win: w[0], hover: null }); } }; });
+    var fromDate = new Date(weekEnd(off).getTime() - 6 * DAY);
+
+    // KPIs
+    var u2 = unit.replace('R$', '').trim();
+    var kpis = [
+      { title: 'Preço médio de revenda (posto)', color: '#1D4ED8', est: false, cardStyle: '', value: rs(last.rev), unit: u2,
+        d1: last.rev != null && prev.rev != null ? sgn(last.rev - prev.rev, fmt) + ' (' + sgn((last.rev - prev.rev) / prev.rev * 100, pct) + ') vs. semana anterior' : 'Sem dado na semana anterior',
+        d1cls: last.rev != null && prev.rev != null ? dcls((last.rev - prev.rev) / prev.rev * 100) : 'flat',
+        d2: 'Dado oficial ANP · ' + semTxt + (last.postos ? ' · ' + last.postos.toLocaleString('pt-BR') + ' postos' : '') },
+      { title: 'Preço médio de distribuição', color: '#C2410C', est: true, cardStyle: 'border: 1px dashed #C2410C', value: rs(last.dist), unit: u2,
+        d1: last.dist != null && lastOf.dist != null ? sgn(last.dist - lastOf.dist, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : 'Sem dado de distribuição', d1cls: last.dist != null && lastOf.dist != null ? dcls((last.dist - lastOf.dist) * 100) : 'flat',
+        d2: 'Dado oficial da ANP previsto até 31/12' },
+      { title: 'Margem bruta do posto', color: '#0F766E', est: true, cardStyle: 'border: 1px dashed #0F766E', value: rs(last.margin), unit: u2,
+        d1: last.margin != null && lastOf.margin != null ? sgn(last.margin - lastOf.margin, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : '—', d1cls: 'flat',
+        d2: last.margin != null ? pct(last.margin / last.rev * 100) + ' do preço de revenda' : '' },
+      { title: 'Chance de a estimativa acertar com ±5%', color: '#525A66', est: false, cardStyle: '', value: probTxt(all.p5), unit: '',
+        d1: all.p5 == null ? 'Sem histórico de distribuição para medir' : 'Distribuição estimada a até ±5% do valor oficial', d1cls: 'flat',
+        d2: geoName + ' · ' + fuel.l + ' · testes dos últimos 2 anos' }
+    ];
+
+    // Gráfico principal
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var xOf = function (i) { return PL + i * iw / (N - 1); };
+    var vals = [];
+    d.forEach(function (p) { if ((s.showRev || !s.showDist) && p.rev != null) vals.push(p.rev); if (s.showDist && p.dist != null) vals.push(p.dist); });
+    var lo = vals.length ? Math.min.apply(null, vals) : 0, hi = vals.length ? Math.max.apply(null, vals) : 1;
+    var pad = (hi - lo) * 0.1 || hi * 0.02 || 0.1; lo -= pad; hi += pad;
+    var yOf = function (v) { return PT + (hi - v) / (hi - lo) * ih; };
+    var pts = function (arr, k, i0) {
+      var out = '', pen = false;
+      arr.forEach(function (p, i) { var v = p[k]; if (v == null) { pen = false; return; } out += (pen ? 'L' : 'M') + xOf(i0 + i).toFixed(1) + ' ' + yOf(v).toFixed(1) + ' '; pen = true; });
+      return out || 'M0 0';
+    };
+    var revPath = pts(d, 'rev', 0);
+    var distPath = pts(d.slice(0, iLastOf + 1), 'dist', 0);
+    var distEstPath = pts(d.slice(iLastOf), 'dist', iLastOf);
+    var estX = xOf(iLastOf);
+
+    var grid = '', yTicks = [];
+    for (var t = 0; t <= 4; t++) {
+      var yv = lo + (hi - lo) * t / 4, yy = yOf(yv);
+      grid += 'M' + PL + ' ' + yy.toFixed(1) + ' H' + (W - PR) + ' ';
+      yTicks.push({ l: fmt2(yv), pos: 'left: 0; width: ' + ((PL - 8) / W * 100) + '%; text-align: right; top: calc(' + (yy / H * 100) + '% - 8px)' });
+    }
+    var xTicks = [], nt = Math.min(6, N);
+    for (var j = 0; j < nt; j++) {
+      var ii = Math.round(j * (N - 1) / (nt - 1)), de = weekEnd(off + ii);
+      var lab = N <= 30 ? dm(de) : MES[de.getUTCMonth()] + '/' + String(de.getUTCFullYear()).slice(2);
+      var align = j === 0 ? 'translateX(0)' : j === nt - 1 ? 'translateX(-100%)' : 'translateX(-50%)';
+      xTicks.push({ l: lab, pos: 'left: ' + (xOf(ii) / W * 100) + '%; top: calc(' + ((H - PB + 8) / H * 100) + '%); transform: ' + align });
+    }
+    var estLabelPos = 'left: calc(' + (estX / W * 100) + '% + 6px); top: 6px';
+
+    var hi2 = s.hover == null ? N - 1 : Math.max(0, Math.min(N - 1, s.hover));
+    var hp = d[hi2], he = weekEnd(off + hi2), hs = new Date(he.getTime() - 6 * DAY);
+    var hv = { week: 'Semana ' + dm(hs) + ' a ' + dmy(he), est: hp.est && hp.dist != null,
+      rev: rs(hp.rev), dist: rs(hp.dist), margin: hp.margin == null ? '—' : rs(hp.margin) + ' (' + pct(hp.margin / hp.rev * 100) + ')' };
+    var onMove = function (e) {
+      var rc = e.currentTarget.getBoundingClientRect();
+      var vx = (e.clientX - rc.left) / rc.width * W;
+      var idx = Math.max(0, Math.min(N - 1, Math.round((vx - PL) / (iw / (N - 1)))));
+      if (idx !== self.state.hover) self.setState({ hover: idx });
+    };
+
+    // Margem
+    var mvals = d.filter(function (p) { return p.margin != null; }).map(function (p) { return p.margin; });
+    var mTop = (mvals.length ? Math.max.apply(null, mvals) : 1) * 1.15 || 1, mih = MH - PT - MPB;
+    var mY = function (v) { return PT + (mTop - Math.max(0, v)) / mTop * mih; };
+    var bw = Math.max(1, iw / N * 0.7);
+    var bar = function (p, i) { var x = xOf(i) - bw / 2, y = mY(p.margin); return 'M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' h' + bw.toFixed(1) + ' V' + (MH - MPB) + ' h' + (-bw).toFixed(1) + ' Z'; };
+    var mBars = '', mBarsEst = '';
+    d.forEach(function (p, i) { if (p.margin == null) return; if (p.est) mBarsEst += bar(p, i) + ' '; else mBars += bar(p, i) + ' '; });
+    var mGrid = '', mTicks = [];
+    [0, 0.5, 1].forEach(function (fr) {
+      var v2 = mTop * fr, y2 = mY(v2);
+      mGrid += 'M' + PL + ' ' + y2.toFixed(1) + ' H' + (W - PR) + ' ';
+      mTicks.push({ l: fmt2(v2), pos: 'left: 0; width: ' + ((PL - 8) / W * 100) + '%; text-align: right; top: calc(' + (y2 / MH * 100) + '% - 8px)' });
+    });
+    var mOf = d.filter(function (p) { return !p.est && p.margin != null; }).map(function (p) { return p.margin; });
+    var hm = hp.margin == null ? 0 : hp.margin;
+
+    // Tabela
+    var rows = [];
+    for (var k = N - 1; k >= Math.max(0, N - 8); k--) {
+      var p = d[k], e2 = weekEnd(off + k), s2 = new Date(e2.getTime() - 6 * DAY);
+      var semDist = p.dist == null;
+      rows.push({ week: dm(s2) + ' a ' + dm(e2) + '/' + String(e2.getUTCFullYear()).slice(2),
+        badge: semDist ? 'Sem dado' : p.est ? 'Estimada' : 'Oficial', badgeCls: semDist ? 'badge' : p.est ? 'badge est' : 'badge of',
+        rev: f3(p.rev), dist: f3(p.dist), margin: f3(p.margin), pct: p.margin == null ? '—' : pct(p.margin / p.rev * 100),
+        postos: p.postos == null ? '—' : p.postos.toLocaleString('pt-BR') });
+    }
+
+    // Comparativo
+    var items, rankTitle;
+    if (s.level === 'BR') {
+      rankTitle = 'Regiões do Brasil';
+      items = REGIONS.map(function (rg) { return { name: rg[1], key: 'REG_' + rg[0], on: false, pick: function () { self.setState({ level: 'REG', region: rg[0], hover: null }); } }; });
+    } else if (s.level === 'REG') {
+      rankTitle = 'Estados da região ' + REGNAME[s.region];
+      items = G.ufs.filter(function (u) { return u.reg === s.region; }).map(function (u) { return { name: u.nome, key: u.sigla, on: false, pick: function () { self.setState({ level: 'UF' }); self.setUf(u.sigla); } }; });
+    } else {
+      var ufc = s.level === 'MUN' ? munRow.uf : s.uf;
+      rankTitle = 'Municípios de ' + G.uf[ufc].nome;
+      items = (G.munByUf[ufc] || []).map(function (m) { return { name: m.name, key: m.id, on: s.level === 'MUN' && m.id === s.mun, pick: function () { self.setState({ level: 'MUN', mun: m.id, uf: m.uf, hover: null }); } }; });
+    }
+    var metric = s.rankMetric;
+    items.forEach(function (it) { var lp = self.serie(it.key, s.fuel)[TOTAL - 1]; it.v = metric === 'rev' ? lp.rev : lp.margin; });
+    var totalItems = items.length;
+    items = items.filter(function (it) { return it.v != null; });
+    items.sort(function (a, b) { return b.v - a.v; });
+    var shown = items.slice(0, RANK_MAX);
+    var sel = items.filter(function (it) { return it.on; })[0];
+    if (sel && shown.indexOf(sel) < 0) shown.push(sel);
+    var rmax = items.length ? items[0].v : 1, rmin = items.length ? items[items.length - 1].v : 0;
+    var color = metric === 'rev' ? '#1D4ED8' : 'repeating-linear-gradient(90deg, #0F766E 0 6px, #7FBDB5 6px 9px)';
+    var rank = shown.map(function (it) {
+      var w = rmax === rmin ? 100 : 35 + 65 * (it.v - rmin) / (rmax - rmin);
+      return { pos: (items.indexOf(it) + 1) + '.', name: it.name, val: rs(it.v), cls: 'rank' + (it.on ? ' on' : ''), pick: it.pick,
+        bar: 'width: ' + w.toFixed(1) + '%; background: ' + color };
+    });
+    var rankMetrics = [['margin', 'Margem bruta'], ['rev', 'Preço revenda']].map(function (p) { return { l: p[1], cls: metric === p[0] ? 'on' : '', pick: function () { self.setState({ rankMetric: p[0] }); } }; });
+    var rankSub = (metric === 'rev' ? 'Semana de ' + dm(lastS) + ' a ' + dm(lastE) + ' · dado oficial' : 'Semana de ' + dm(lastS) + ' a ' + dm(lastE) + ' · estimativa') + ' · clique para detalhar';
+    var rankNote = items.length > shown.length || totalItems > items.length
+      ? 'Mostrando ' + shown.length + ' de ' + items.length + ' com dado' + (totalItems > items.length ? ' (' + (totalItems - items.length) + ' sem dado de distribuição)' : '') + '.' : '';
+
+    return {
+      loading: false, ready: true, loadMsg: '',
+      sideRev: 'Revenda: até ' + dmy(lastE), sideDist: 'Distribuição oficial: até ' + dmy(ofE), endTxt: dmy(lastE),
+      crumb: crumb, titleText: titleText, subtitleText: subtitleText, unit: unit,
+      levels: levels, isReg: s.level === 'REG', isUf: s.level === 'UF', isMun: s.level === 'MUN',
+      regionChips: regionChips, ufGroups: ufGroups, munList: munList, munEmpty: munList.length === 0, q: s.q,
+      onQ: function (e) { self.setState({ q: e.target.value }); },
+      fuelChips: fuelChips, winChips: winChips,
+      fromIso: iso(fromDate), minIso: iso(new Date(weekEnd(0).getTime() - 6 * DAY)), maxIso: iso(new Date(END - 13 * DAY)),
+      nWeeksText: N + ' semanas',
+      onFrom: function (e) { var tms = Date.parse(e.target.value); if (isNaN(tms)) return; var n = Math.ceil((END - tms + DAY) / (7 * DAY)); self.setState({ win: Math.max(NEST + 2, Math.min(TOTAL, n)), hover: null }); },
+      kpis: kpis,
+      showRev: s.showRev, showDist: s.showDist,
+      noDist: !d.some(function (p) { return p.rev != null; }) || !d.some(function (p) { return p.dist != null; }),
+      noteTxt: !d.some(function (p) { return p.rev != null; }) ? 'A ANP não pesquisou esta localidade neste combustível no período selecionado. Tente um período maior.'
+        : 'A ANP não publica preço de distribuição para esta localidade neste combustível no período; só a revenda é exibida.',
+      togRev: function () { self.setState({ showRev: !self.state.showRev }); },
+      togDist: function () { self.setState({ showDist: !self.state.showDist }); },
+      grid: grid, revPath: revPath, distPath: distPath, distEstPath: distEstPath,
+      estX: estX, estLabelPos: estLabelPos, yTicks: yTicks, xTicks: xTicks,
+      hx: xOf(hi2), hRevY: hp.rev == null ? -10 : yOf(hp.rev), hDistY: hp.dist == null ? -10 : yOf(hp.dist), hv: hv,
+      hRevOn: s.showRev && hp.rev != null, hDistOn: s.showDist && hp.dist != null,
+      onMove: onMove, onLeave: function () { self.setState({ hover: null }); },
+      chartAria: 'Gráfico de linhas: revenda e distribuição, ' + fuel.l + '; distribuição estimada (tracejada) nas últimas ' + NEST + ' semanas',
+      marginAria: 'Gráfico de barras: margem bruta semanal; últimas ' + NEST + ' semanas estimadas (tracejadas)',
+      mGrid: mGrid, mBars: mBars || 'M0 0', mBarsEst: mBarsEst || 'M0 0', mTicks: mTicks,
+      mhx: xOf(hi2) - bw / 2, mhy: mY(hm), mbw: bw, mhh: Math.max(0, (MH - MPB) - mY(hm)),
+      mAvg: mOf.length ? rs(mOf.reduce(function (a, b) { return a + b; }, 0) / mOf.length) + ' (só semanas oficiais)' : '—',
+      rows: rows, rank: rank, rankTitle: rankTitle, rankSub: rankSub, rankMetrics: rankMetrics, rankNote: rankNote
+    };
+  }
+}
+</script>
+</body>
+</html>

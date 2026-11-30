@@ -1,0 +1,44 @@
+# Fontes de dados do Commpra. A rotina diária lê este arquivo para saber o que verificar e baixar.
+# Base comum das URLs da ANP:
+#   https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/
+
+anp_precos_revenda_semanal:
+  descricao: Levantamento de Preços de Combustíveis (LPC), preço de revenda nos postos, por semana (domingo a sábado)
+  pagina: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos
+  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/shlp/semanal/
+  atualizacao: semanal (em geral na sexta-feira, com a semana que termina no sábado seguinte)
+  usar_colunas_distribuicao: false   # o preço de distribuição vem de anp_precos_distribuicao_semanal
+  arquivos:
+    - {nivel: brasil,    periodo: 2013-,        arquivo: semanal-brasil-desde-2013.xlsx,        historico: false}
+    - {nivel: regiao,    periodo: 2013-,        arquivo: semanal-regioes-desde-2013.xlsx,       historico: false}
+    - {nivel: uf,        periodo: 2013-,        arquivo: semanal-estados-desde-2013.xlsx,       historico: false}
+    - {nivel: municipio, periodo: 2015-2017,    arquivo: semanal-municipios-2015-a-2017.xlsb,   historico: true}
+    - {nivel: municipio, periodo: 2018-2021,    arquivo: semanal-municipio-2018-a-2021.xls,     historico: true, formato_real: xlsb}
+    - {nivel: municipio, periodo: 2022-2023,    arquivo: semanal-municipios-2022_a_2023.xlsx,   historico: true}
+    - {nivel: municipio, periodo: 2024-2025,    arquivo: semanal-municipio-2024-2025.xlsx,      historico: true}
+    - {nivel: municipio, periodo: 2026,         arquivo: semanal-municipios-2026.xlsx,          historico: false}
+  # Atenção: o arquivo municipal do ano corrente muda de nome a cada ano (ex.: 2027).
+  # A rotina deve descobrir o link pela página, e não depender só do nome do arquivo.
+
+anp_precos_distribuicao_semanal:
+  descricao: Preço médio ponderado aparado de venda das distribuidoras (SIMP/notas fiscais), por semana (domingo a sábado)
+  pagina: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-de-distribuicao-de-combustiveis
+  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/pdc/semanal/
+  metodologia: docs/metodologia/precos-distribuicao.md
+  atualizacao: mensal (até o último dia útil do mês seguinte); dados preliminares, que podem ser revisados
+  # A ANP pode reprocessar semanas passadas: a cada mudança, a fonte inteira é recarregada.
+  inicio: 2020-08-23
+  produtos: [ETANOL HIDRATADO COMUM, GASOLINA C COMUM, GASOLINA C COMUM ADITIVADA, ÓLEO DIESEL B S10 - COMUM, ÓLEO DIESEL B S500 - COMUM]
+  arquivos:
+    - {nivel: brasil,    periodo: 2020-,         arquivo: combustiveis-liquidos-brasil.xlsx,                        historico: false}
+    - {nivel: regiao,    periodo: 2020-,         arquivo: combustiveis-liquidos-regioes.xlsx,                       historico: false}
+    - {nivel: uf,        periodo: 2020-,         arquivo: combustiveis-liquidos-estados.xlsx,                       historico: false}
+    - {nivel: municipio, periodo: 2020-08/2023,  arquivo: combustiveis-liquidos-municipios-ago2020_a_dez2023.xlsx,  historico: true}
+    - {nivel: municipio, periodo: 2024-,         arquivo: combustiveis-liquidos-municipios_desde2024.xlsx,          historico: false}
+  # Também existem na mesma pasta, ainda não usados: glp-{brasil,regioes,estados,municipios}.xlsx (GLP P13)
+
+anp_precos_distribuicao_mensal:
+  descricao: Mesma metodologia, em base mensal e com mais produtos (premium, aditivados, S1800, geração de energia)
+  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/pdc/mensal/
+  usar: false   # não é a base da comparação com a revenda; fica como opcional
+  arquivos: [combustiveis-liquidos-brasil.xlsx, combustiveis-liquidos-regioes.xlsx, combustiveis-liquidos-estados.xlsx, combustiveis-liquidos-municipios.xlsx]

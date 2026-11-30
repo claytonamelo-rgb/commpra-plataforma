@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Agenda a atualização da base às 08:00 e às 20:00. Se o Mac estiver dormindo, roda ao acordar. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>br.commpra.atualizar</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>/Users/claytonmelo/Projetos/commpra-plataforma/scripts/atualizar.sh</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
+    <key>StandardOutPath</key>
+    <string>/Users/claytonmelo/Projetos/commpra-plataforma/logs/launchd.out</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/claytonmelo/Projetos/commpra-plataforma/logs/launchd.err</string>
+</dict>
+</plist>

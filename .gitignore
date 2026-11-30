@@ -1,0 +1,10 @@
+.venv/
+data/raw/
+data/*.duckdb
+data/*.duckdb.wal
+__pycache__/
+logs/
+.DS_Store
+data/estimativa/*.parquet
+design/maquete-painel/dados/
+data/estimativa/base.json

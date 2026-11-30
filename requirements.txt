@@ -1,0 +1,5 @@
+duckdb
+pandas
+python-calamine
+pyyaml
+requests
