@@ -41,7 +41,13 @@ O app estima o preço de distribuição nessas semanas e mostra a margem como **
 
 Regiões e Brasil usam `repasse`. Em relação à margem típica de 2025–2026 (R$ 0,80 a R$ 1,02/l nos municípios), o erro médio fica em **6% a 10% da margem nos municípios** e em **4% a 7% no Brasil**. A média de 12 meses erra **cerca do dobro** em todos os produtos.
 
-O erro cresce com o tempo desde o último dado oficial. Na gasolina comum por município, 80% dos erros ficam abaixo de R$ 0,05/l na 1ª semana sem dado e de R$ 0,11/l na 8ª (`resumo_por_g.csv`).
+O erro cresce com o tempo desde o último dado oficial. Na gasolina comum por município, 80% dos erros ficam abaixo de R$ 0,05/l na 1ª semana sem dado e de R$ 0,11/l na 8ª (coluna `p80` de `resumo_por_g.csv`, período de teste).
+
+**Semanas sem revenda.** A estimativa usa só preços de revenda publicados pela ANP (`origem = 'ANP'`), não os repetidos pela carga. Se um local fica sem revenda publicada, o último preço vale por até 4 semanas (`FFILL_REVENDA` em `dados.py`); depois disso o local não recebe estimativa. Esse limite é independente das 26 semanas de repetição da carga (`MAX_SEMANAS_REPETIDAS`), que servem só para exibir a série ao usuário: estimar a distribuição sobre um preço de revenda de meses atrás daria um número sem base.
+
+**Diferenças entre o teste e a produção.**
+- **Reajuste da regressão:** no backtest, a cada 13 semanas; na produção, a cada execução. A produção usa dados mais recentes, então o erro real tende a ser igual ou menor que o medido.
+- **Revisões da ANP:** o backtest usa a série como está hoje, já com as revisões que a ANP fez depois de cada data simulada. O histórico de publicações (`preco_distribuicao_publicacao`) só começou em 29/11/2026; quando houver alguns meses dele, vale refazer o teste com os valores conhecidos em cada data.
 
 ## O que os testes mostraram
 

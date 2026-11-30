@@ -1,11 +1,11 @@
 # Fontes de dados do Commpra. A rotina diária lê este arquivo para saber o que verificar e baixar.
 # Base comum das URLs da ANP:
-#   https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/
+#   https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/
 
 anp_precos_revenda_semanal:
   descricao: Levantamento de Preços de Combustíveis (LPC), preço de revenda nos postos, por semana (domingo a sábado)
-  pagina: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos
-  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/shlp/semanal/
+  pagina: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos
+  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-revenda-e-de-distribuicao-combustiveis/shlp/semanal/
   atualizacao: semanal (em geral na sexta-feira, com a semana que termina no sábado seguinte)
   usar_colunas_distribuicao: false   # o preço de distribuição vem de anp_precos_distribuicao_semanal
   arquivos:
@@ -22,8 +22,8 @@ anp_precos_revenda_semanal:
 
 anp_precos_distribuicao_semanal:
   descricao: Preço médio ponderado aparado de venda das distribuidoras (SIMP/notas fiscais), por semana (domingo a sábado)
-  pagina: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-de-distribuicao-de-combustiveis
-  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/pdc/semanal/
+  pagina: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-de-distribuicao-de-combustiveis
+  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/pdc/semanal/
   metodologia: docs/metodologia/precos-distribuicao.md
   atualizacao: mensal (até o último dia útil do mês seguinte); dados preliminares, que podem ser revisados
   # A ANP pode reprocessar semanas passadas: a cada mudança, a fonte inteira é recarregada.
@@ -39,6 +39,6 @@ anp_precos_distribuicao_semanal:
 
 anp_precos_distribuicao_mensal:
   descricao: Mesma metodologia, em base mensal e com mais produtos (premium, aditivados, S1800, geração de energia)
-  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/pdc/mensal/
+  base: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/pdc/mensal/
   usar: false   # não é a base da comparação com a revenda; fica como opcional
   arquivos: [combustiveis-liquidos-brasil.xlsx, combustiveis-liquidos-regioes.xlsx, combustiveis-liquidos-estados.xlsx, combustiveis-liquidos-municipios.xlsx]

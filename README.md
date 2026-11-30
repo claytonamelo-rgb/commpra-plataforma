@@ -21,12 +21,27 @@ Base de dados e app de preços do mercado brasileiro de combustíveis, a partir 
 
 ## Uso
 
+Requer Python 3.9 (`.python-version`). As versões das dependências estão fixadas em `requirements.txt`.
+
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m commpra.atualizar           # baixa o que mudou e recarrega
 .venv/bin/python -m commpra.atualizar --forcar  # recarrega tudo
 .venv/bin/python -m commpra.estimativa.producao # só refaz as estimativas de distribuição
+.venv/bin/python -m unittest discover -s tests -t . -v   # testes das regras críticas (sem internet)
 ```
+
+Na primeira vez, `commpra.atualizar --forcar` baixa todos os arquivos da ANP (cerca de 180 MB) e monta o banco do zero.
+
+## Agendamento, logs e falhas
+
+- **Agendamento (macOS):** `ops/launchd/br.commpra.atualizar.plist` roda `scripts/atualizar.sh` às 8h e às 20h. Para instalar:
+  `cp ops/launchd/br.commpra.atualizar.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/br.commpra.atualizar.plist`.
+  O plist tem o caminho absoluto da pasta do projeto; ajuste-o se a pasta mudar.
+- **Logs:** a saída de cada execução vai para `logs/atualizar-AAAA-MM.log`. Cada etapa também fica na tabela `carga_log` do banco.
+- **Falhas:** qualquer erro (página fora do ar, download incompleto, falha na carga ou na estimativa) é registrado com ação `erro`, e a rotina termina com código de saída 1. Para ver os últimos: `SELECT * FROM carga_log WHERE acao = 'erro' ORDER BY 1 DESC LIMIT 20`.
+- **Recuperação:** uma carga que falhou fica pendente (`fonte_arquivo.carregado_em` vazio ou anterior ao download) e é refeita sozinha na execução seguinte, mesmo sem arquivo novo. Para forçar tudo de novo: `--forcar`.
+- **Maquete:** depois de uma atualização, `design/maquete-painel/exportar_dados.py` gera os JSON da maquete (ver a linha da pasta na tabela acima).
 
 ## Regras de negócio
 

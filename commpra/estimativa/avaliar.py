@@ -4,7 +4,8 @@
 
 Lê data/estimativa/backtest_*.parquet (gerados por commpra.estimativa.backtest) e grava em data/estimativa/:
   resumo_metodos.csv     erro médio absoluto (R$/l) por produto, nível, método e período
-  resumo_por_g.csv       idem, por semanas desde o último dado oficial (g), no período de teste
+  resumo_por_g.csv       idem, por semanas desde o último dado oficial (g), no período de teste;
+                         p80 = erro absoluto abaixo do qual ficam 80% dos casos
   regras_escolha.csv     teste das regras de escolha do método por município
   escolha_municipio.csv  método escolhido para cada município e produto (para a rotina de produção)
   agregacao.csv          UF/região/Brasil: comparação dos métodos
@@ -46,11 +47,11 @@ def erros_longos(con):
 def resumo(con):
     r = con.execute("""
         SELECT produto, nivel, periodo, metodo, count(*) n, avg(ea) mae, median(ea) mediana
-        FROM e GROUP BY ALL ORDER BY produto, nivel, periodo, mae""").df()
+        FROM e GROUP BY ALL ORDER BY produto, nivel, periodo, round(mae, 9), metodo""").df()
     r.to_csv(PASTA / "resumo_metodos.csv", index=False)
     g = con.execute("""
-        SELECT produto, nivel, g, metodo, avg(ea) mae FROM e WHERE periodo = 'teste'
-        GROUP BY ALL ORDER BY produto, nivel, g, mae""").df()
+        SELECT produto, nivel, g, metodo, avg(ea) mae, quantile_cont(ea, 0.8) p80 FROM e WHERE periodo = 'teste'
+        GROUP BY ALL ORDER BY produto, nivel, g, round(mae, 9), metodo""").df()
     g.to_csv(PASTA / "resumo_por_g.csv", index=False)
     return r
 

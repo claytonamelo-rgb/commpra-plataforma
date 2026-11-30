@@ -234,7 +234,7 @@ input[type=date],input[type=search]{font:inherit;font-size:14px;min-height:38px;
           <div style="position: relative; cursor: crosshair" onMouseMove="{{onMove}}" onMouseLeave="{{onLeave}}" role="img" aria-label="{{chartAria}}">
             <svg viewBox="0 0 800 280" style="display: block; width: 100%; height: auto" aria-hidden="true">
               <path d="{{grid}}" fill="none" stroke="#E6E9EE" style="stroke-width: 1"></path>
-              <line x1="{{estX}}" x2="{{estX}}" y1="12" y2="250" stroke="#C2410C" style="stroke-width: 1; stroke-dasharray: 2 3"></line>
+              <sc-if value="{{temEst}}" hint-placeholder-val="{{ true }}"><line x1="{{estX}}" x2="{{estX}}" y1="12" y2="250" stroke="#C2410C" style="stroke-width: 1; stroke-dasharray: 2 3"></line></sc-if>
               <sc-if value="{{showDist}}" hint-placeholder-val="{{ true }}">
                 <path d="{{distPath}}" fill="none" stroke="#C2410C" style="stroke-width: 2.2; stroke-linejoin: round"></path>
                 <path d="{{distEstPath}}" fill="none" stroke="#C2410C" style="stroke-width: 2.4; stroke-dasharray: 6 4; stroke-linejoin: round"></path>
@@ -250,7 +250,7 @@ input[type=date],input[type=search]{font:inherit;font-size:14px;min-height:38px;
                 <circle cx="{{hx}}" cy="{{hDistY}}" r="4.5" fill="#FFFFFF" stroke="#C2410C" style="stroke-width: 2.4"></circle>
               </sc-if>
             </svg>
-            <span class="tick" style="{{estLabelPos}}; color: #8A3208; font-weight: 600">Estimativa →</span>
+            <sc-if value="{{temEst}}" hint-placeholder-val="{{ true }}"><span class="tick" style="{{estLabelPos}}; color: #8A3208; font-weight: 600">Estimativa →</span></sc-if>
             <sc-for list="{{yTicks}}" as="t" hint-placeholder-count="5">
               <span class="tick num" style="{{t.pos}}">{{t.l}}</span>
             </sc-for>
@@ -418,7 +418,7 @@ class Component extends DCLogic {
     for (var i = 0; i < D.n; i++) {
       var r = o && o.r[i] != null ? o.r[i] / 1000 : null;
       var d = o && o.d[i] != null ? o.d[i] / 1000 : null;
-      out.push({ rev: r, dist: d, margin: r != null && d != null ? r - d : null, postos: o ? o.k[i] : null, est: i >= D.est });
+      out.push({ rev: r, dist: d, margin: r != null && d != null ? r - d : null, postos: o ? o.k[i] : null, est: D.est != null && i >= D.est });
     }
     out.p5 = o ? o.p : null;
     out.temDist = !!o && o.d.some(function (v) { return v != null; });
@@ -446,7 +446,7 @@ class Component extends DCLogic {
     var G = this.geo;
     var fuel = FUELS.filter(function (x) { return x.id === s.fuel; })[0];
     var unit = fuel.unit;
-    var TOTAL = D.n, NEST = TOTAL - D.est;
+    var TOTAL = D.n, NEST = D.est == null ? 0 : TOTAL - D.est, temEst = NEST > 0;
     var END = Date.parse(D.fim + 'T00:00:00Z');
     var weekEnd = function (i) { return new Date(END - (TOTAL - 1 - i) * 7 * DAY); };
     var all = this.serie(this.geoKey(), s.fuel);
@@ -457,7 +457,7 @@ class Component extends DCLogic {
     var last = d[N - 1], prev = d[N - 2], lastOf = d[iLastOf];
     var ufRow = G.uf[s.uf];
     var munRow = G.mun[s.mun];
-    var lastE = weekEnd(TOTAL - 1), lastS = new Date(lastE.getTime() - 6 * DAY), ofE = weekEnd(D.est - 1);
+    var lastE = weekEnd(TOTAL - 1), lastS = new Date(lastE.getTime() - 6 * DAY), ofE = weekEnd(temEst ? D.est - 1 : TOTAL - 1);
     var semTxt = 'semana de ' + dm(lastS) + ' a ' + dm(lastE);
 
     var crumb, titleText, geoName;
@@ -494,11 +494,11 @@ class Component extends DCLogic {
         d1: last.rev != null && prev.rev != null ? sgn(last.rev - prev.rev, fmt) + ' (' + sgn((last.rev - prev.rev) / prev.rev * 100, pct) + ') vs. semana anterior' : 'Sem dado na semana anterior',
         d1cls: last.rev != null && prev.rev != null ? dcls((last.rev - prev.rev) / prev.rev * 100) : 'flat',
         d2: 'Dado oficial ANP · ' + semTxt + (last.postos ? ' · ' + last.postos.toLocaleString('pt-BR') + ' postos' : '') },
-      { title: 'Preço médio de distribuição', color: '#C2410C', est: true, cardStyle: 'border: 1px dashed #C2410C', value: rs(last.dist), unit: u2,
-        d1: last.dist != null && lastOf.dist != null ? sgn(last.dist - lastOf.dist, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : 'Sem dado de distribuição', d1cls: last.dist != null && lastOf.dist != null ? dcls((last.dist - lastOf.dist) * 100) : 'flat',
-        d2: 'Dado oficial da ANP previsto até 31/12' },
-      { title: 'Margem bruta do posto', color: '#0F766E', est: true, cardStyle: 'border: 1px dashed #0F766E', value: rs(last.margin), unit: u2,
-        d1: last.margin != null && lastOf.margin != null ? sgn(last.margin - lastOf.margin, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : '—', d1cls: 'flat',
+      { title: 'Preço médio de distribuição', color: '#C2410C', est: temEst, cardStyle: temEst ? 'border: 1px dashed #C2410C' : '', value: rs(last.dist), unit: u2,
+        d1: !temEst ? 'Distribuição oficial em dia' : last.dist != null && lastOf.dist != null ? sgn(last.dist - lastOf.dist, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : 'Sem dado de distribuição', d1cls: last.dist != null && lastOf.dist != null ? dcls((last.dist - lastOf.dist) * 100) : 'flat',
+        d2: temEst ? 'Dado oficial da ANP previsto até 31/12' : 'Dado oficial ANP · ' + semTxt },
+      { title: 'Margem bruta do posto', color: '#0F766E', est: temEst, cardStyle: temEst ? 'border: 1px dashed #0F766E' : '', value: rs(last.margin), unit: u2,
+        d1: !temEst ? 'Dado oficial ANP' : last.margin != null && lastOf.margin != null ? sgn(last.margin - lastOf.margin, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : '—', d1cls: 'flat',
         d2: last.margin != null ? pct(last.margin / last.rev * 100) + ' do preço de revenda' : '' },
       { title: 'Chance de a estimativa acertar com ±5%', color: '#525A66', est: false, cardStyle: '', value: probTxt(all.p5), unit: '',
         d1: all.p5 == null ? 'Sem histórico de distribuição para medir' : 'Distribuição estimada a até ±5% do valor oficial', d1cls: 'flat',
@@ -606,12 +606,12 @@ class Component extends DCLogic {
         bar: 'width: ' + w.toFixed(1) + '%; background: ' + color };
     });
     var rankMetrics = [['margin', 'Margem bruta'], ['rev', 'Preço revenda']].map(function (p) { return { l: p[1], cls: metric === p[0] ? 'on' : '', pick: function () { self.setState({ rankMetric: p[0] }); } }; });
-    var rankSub = (metric === 'rev' ? 'Semana de ' + dm(lastS) + ' a ' + dm(lastE) + ' · dado oficial' : 'Semana de ' + dm(lastS) + ' a ' + dm(lastE) + ' · estimativa') + ' · clique para detalhar';
+    var rankSub = (metric === 'rev' || !temEst ? 'Semana de ' + dm(lastS) + ' a ' + dm(lastE) + ' · dado oficial' : 'Semana de ' + dm(lastS) + ' a ' + dm(lastE) + ' · estimativa') + ' · clique para detalhar';
     var rankNote = items.length > shown.length || totalItems > items.length
       ? 'Mostrando ' + shown.length + ' de ' + items.length + ' com dado' + (totalItems > items.length ? ' (' + (totalItems - items.length) + ' sem dado de distribuição)' : '') + '.' : '';
 
     return {
-      loading: false, ready: true, loadMsg: '',
+      loading: false, ready: true, loadMsg: '', temEst: temEst,
       sideRev: 'Revenda: até ' + dmy(lastE), sideDist: 'Distribuição oficial: até ' + dmy(ofE), endTxt: dmy(lastE),
       crumb: crumb, titleText: titleText, subtitleText: subtitleText, unit: unit,
       levels: levels, isReg: s.level === 'REG', isUf: s.level === 'UF', isMun: s.level === 'MUN',

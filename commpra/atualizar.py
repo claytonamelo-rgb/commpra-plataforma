@@ -5,8 +5,9 @@
    Também procura arquivos novos (ex.: o arquivo municipal de um ano novo, 'semanal-municipios-2027.xlsx').
 3. Baixa cada arquivo e compara o SHA-256 com a última versão. Só troca o arquivo local se mudou.
 4. Se algum arquivo de uma fonte mudou, recarrega a fonte inteira no banco (absorve revisões da ANP).
+   Uma carga que falhou fica pendente (carregado_em vazio ou anterior ao download) e é refeita na execução seguinte.
 5. Estima a distribuição nas semanas que a ANP ainda não publicou (commpra.estimativa.producao).
-6. Registra tudo em carga_log.
+6. Registra tudo em carga_log. Se houve algum erro, sai com código 1 (o agendador e o log mostram a falha).
 
 Uso:  .venv/bin/python -m commpra.atualizar          # verifica e atualiza
       .venv/bin/python -m commpra.atualizar --forcar # recarrega mesmo sem mudança
@@ -35,14 +36,23 @@ PADROES_NOVOS = {
 }
 
 
+ERROS = []   # erros desta execução
+
+
 def _log(con, fonte, acao, detalhe):
+    if acao == "erro":
+        ERROS.append(f"{fonte}: {detalhe}")
     print(f"[{dt.datetime.now():%Y-%m-%d %H:%M}] {fonte or '-'} {acao}: {detalhe}")
     con.execute("INSERT INTO carga_log VALUES (now(), ?, ?, ?)", [fonte, acao, detalhe])
 
 
 def _links(pagina: str):
-    html = requests.get(pagina, headers=UA, timeout=60).text
-    return {urljoin(pagina, h) for h in re.findall(r'href="([^"]+\.xls[xb]?)"', html)}
+    r = requests.get(pagina, headers=UA, timeout=60)
+    r.raise_for_status()   # ex.: a ANP mudou o endereço da página (404)
+    links = {urljoin(pagina, h) for h in re.findall(r'href="([^"]+\.xls[xb]?)"', r.text)}
+    if not links:
+        raise IOError("nenhum link de planilha na página (layout ou endereço mudou?)")
+    return links
 
 
 def _baixar(url: str, destino: Path, tentativas=4) -> Path:
@@ -75,7 +85,16 @@ def _sha(p: Path) -> str:
     return h.hexdigest()
 
 
-def atualizar(forcar=False):
+def carga_pendente(con, fonte) -> bool:
+    """Algum arquivo da fonte foi baixado e ainda não carregado com sucesso (ex.: a carga anterior falhou)."""
+    return con.execute("""SELECT count(*) > 0 FROM fonte_arquivo
+                          WHERE fonte = ? AND (carregado_em IS NULL OR carregado_em < baixado_em)""",
+                       [fonte]).fetchone()[0]
+
+
+def atualizar(forcar=False) -> int:
+    """Devolve o número de erros da execução."""
+    ERROS.clear()
     con = carga.conectar()
     cfg_all = yaml.safe_load(carga.FONTES.read_text(encoding="utf-8"))
     for fonte, chave_cfg in carga.CHAVE_FONTE.items():
@@ -131,6 +150,9 @@ def atualizar(forcar=False):
         configurados = [a["arquivo"] for a in cfg["arquivos"]]
         descobertos = [n for n in nomes if n not in configurados]
 
+        if not mudou and carga_pendente(con, fonte):
+            _log(con, fonte, "retomada", "carga anterior não concluída; recarregando")
+            mudou = True
         if mudou:
             try:
                 carga.carregar_referencias(con)
@@ -152,8 +174,11 @@ def atualizar(forcar=False):
         except Exception:  # noqa: BLE001  (não havia transação aberta)
             pass
         _log(con, "estimativa", "erro", f"falha na estimativa: {e}")
+    if ERROS:
+        print(f"{len(ERROS)} erro(s) nesta execução:", *ERROS, sep="\n  ")
     con.close()
+    return len(ERROS)
 
 
 if __name__ == "__main__":
-    atualizar(forcar="--forcar" in sys.argv)
+    sys.exit(1 if atualizar(forcar="--forcar" in sys.argv) else 0)

@@ -1,5 +1,7 @@
-duckdb
-pandas
-python-calamine
-pyyaml
-requests
+# Python 3.9 (versão usada no desenvolvimento: 3.9.6). Versões fixadas para reproduzir os resultados.
+duckdb==1.4.5
+numpy==2.0.2
+pandas==2.3.3
+python-calamine==0.4.0
+PyYAML==6.0.3
+requests==2.32.5

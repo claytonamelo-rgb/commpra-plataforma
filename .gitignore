@@ -8,3 +8,4 @@ logs/
 data/estimativa/*.parquet
 design/maquete-painel/dados/
 data/estimativa/base.json
+.claude/

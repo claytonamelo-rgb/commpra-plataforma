@@ -190,7 +190,7 @@ GROUP BY ALL;
 
 -- Versão vigente de cada produto (a mais recente)
 CREATE OR REPLACE VIEW v_estimativa_vigente AS
-SELECT e.*, v.gerado_em, v.corte, v.ultima_oficial
+SELECT e.*, v.gerado_em, v.corte, v.ultima_oficial, v.versao_modelo
 FROM preco_distribuicao_estimado e
 JOIN estimativa_versao v USING (versao, produto_id)
 QUALIFY v.gerado_em = max(v.gerado_em) OVER (PARTITION BY e.produto_id);

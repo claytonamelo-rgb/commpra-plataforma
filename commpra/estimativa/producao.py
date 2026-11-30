@@ -5,10 +5,11 @@
 
 A cada execução (chamada por commpra.atualizar depois da carga):
 1. Grava em preco_distribuicao_publicacao todo valor oficial novo ou revisado pela ANP.
-2. Se a ANP publicou distribuição nova desde a última vez, refaz o backtest e a probabilidade de acerto
-   de ±5% por local (estimativa_acerto). Leva menos de 1 minuto, uma vez por mês.
-3. Estima as semanas entre o último preço oficial e a última semana de revenda. Se algum valor mudou em
-   relação à versão vigente do produto, grava uma VERSÃO nova. Nada é apagado.
+2. Refaz o backtest e a probabilidade de acerto de ±5% por local (estimativa_acerto) quando a base do cálculo
+   mudou: semanas oficiais novas, valores antigos revisados pela ANP ou VERSAO_MODELO diferente.
+   Leva cerca de 1 minuto, em geral uma vez por mês.
+3. Estima as semanas entre o último preço oficial e a última semana de revenda. Se algum valor ou método mudou
+   em relação à versão vigente do produto, ou se VERSAO_MODELO mudou, grava uma VERSÃO nova. Nada é apagado.
 """
 import datetime as dt
 import json
@@ -22,7 +23,7 @@ from .dados import PRODUTOS_DIST, carregar, ultima_conhecida
 from .metodos import ajustar_repasse, hierarquico, metodo_adotado, montar_linhas
 
 VERSAO_MODELO = "2026-11-29"
-MARCA = RAIZ / "data" / "estimativa" / "base.json"     # última semana oficial usada no backtest, por produto
+MARCA = RAIZ / "data" / "estimativa" / "base.json"     # base usada no último backtest (ver base_atual)
 INICIO_TREINO = "2021-04-03"
 
 
@@ -44,19 +45,39 @@ def registrar_publicacoes(con, log=print):
         log(f"estimativa: {detalhe}")
 
 
-def _ultimas_oficiais(con):
-    return {p: str(d) for p, d in con.execute("""
+def base_atual(con) -> dict:
+    """O que define o backtest: última semana oficial por produto, quantas publicações oficiais (novas ou
+    revisadas) a rotina já registrou e a versão do modelo. Qualquer mudança pede recalibração."""
+    ultimas = {p: str(d) for p, d in con.execute("""
         SELECT produto_id, max(semana_fim) FROM preco_distribuicao_semanal WHERE origem = 'ANP' GROUP BY 1""").fetchall()}
+    publicacoes = con.execute("SELECT count(*) FROM preco_distribuicao_publicacao").fetchone()[0]
+    return {"ultimas": ultimas, "publicacoes": int(publicacoes), "versao_modelo": VERSAO_MODELO}
+
+
+def motivo_recalibrar(atual: dict, antes: dict):
+    """Por que refazer o backtest (texto), ou None se a base não mudou."""
+    if not antes or "ultimas" not in antes:
+        return "primeira calibração neste formato"
+    if atual["versao_modelo"] != antes.get("versao_modelo"):
+        return f"modelo mudou ({antes.get('versao_modelo')} -> {atual['versao_modelo']})"
+    novos = [p for p in PRODUTOS_DIST if atual["ultimas"].get(p) != antes["ultimas"].get(p)]
+    if novos:
+        return "distribuição nova publicada: " + ", ".join(novos)
+    if atual["publicacoes"] != antes.get("publicacoes"):
+        return f"ANP revisou valores já publicados ({atual['publicacoes'] - antes.get('publicacoes', 0)} registros)"
+    return None
 
 
 def recalibrar_se_preciso(con, log=print, forcar=False):
-    atual = _ultimas_oficiais(con)
+    atual = base_atual(con)
     antes = json.loads(MARCA.read_text()) if MARCA.exists() else {}
     faltando = [p for p in PRODUTOS_DIST if not (backtest.SAIDA / f"backtest_{p}.parquet").exists()]
     vazio = con.execute("SELECT count(*) = 0 FROM estimativa_acerto").fetchone()[0]
-    if not (forcar or faltando or vazio or any(atual.get(p) != antes.get(p) for p in PRODUTOS_DIST)):
+    motivo = ("pedido (--recalibrar)" if forcar else "backtest ausente" if faltando
+              else "probabilidade de acerto vazia" if vazio else motivo_recalibrar(atual, antes))
+    if not motivo:
         return
-    log("estimativa: distribuição nova publicada; refazendo backtest e probabilidade de acerto")
+    log(f"estimativa: {motivo}; refazendo backtest e probabilidade de acerto")
     for p in PRODUTOS_DIST:
         backtest.rodar(p, con)
     a = acerto.calcular()
@@ -110,12 +131,15 @@ def estimar(con, produto: str) -> pd.DataFrame:
 
 
 def _igual_a_vigente(con, produto, df) -> bool:
-    ant = con.execute("""SELECT semana_inicio::VARCHAR AS si, local_id, preco_estimado AS anterior
+    """Mesmas semanas, locais, preços e métodos da versão vigente, calculada com o mesmo VERSAO_MODELO."""
+    ant = con.execute("""SELECT semana_inicio::VARCHAR AS si, local_id, preco_estimado AS anterior,
+                                metodo AS metodo_anterior, versao_modelo
                          FROM v_estimativa_vigente WHERE produto_id = ?""", [produto]).df()
-    if len(ant) != len(df):
+    if len(ant) != len(df) or (ant.versao_modelo != VERSAO_MODELO).any():
         return False
     m = df.assign(si=df.semana_inicio.astype(str)).merge(ant, on=["si", "local_id"], how="left")
-    return bool(np.allclose(m.preco_estimado.to_numpy(float), m.anterior.to_numpy(float), atol=1e-6))
+    return bool(np.allclose(m.preco_estimado.to_numpy(float), m.anterior.to_numpy(float), atol=1e-6)
+                and (m.metodo == m.metodo_anterior).all())
 
 
 COLUNAS = ["versao", "semana_inicio", "semana_fim", "local_id", "produto_id", "preco_estimado", "metodo",
