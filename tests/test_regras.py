@@ -12,6 +12,7 @@ import requests
 
 from commpra import atualizar, carga
 from commpra.estimativa import producao
+from commpra.icms import aliquotas, st
 from commpra.referencias import RAIZ
 
 D = dt.date
@@ -222,6 +223,58 @@ class Exportador(unittest.TestCase):
         dados = self.mod.exportar_produto(banco(), "gasolina_comum", semana(2)[1], n=3)
         self.assertIsNone(dados["est"])
         self.assertEqual(dados["loc"], {})
+
+
+class IcmsStEtanol(unittest.TestCase):
+    """ICMS-ST do etanol: alíquota efetiva, limpeza da série e cálculo por UF e mês."""
+
+    def edicoes(self, uf, valores):
+        refs = [D(2023, m, 1) for m in range(1, len(valores) + 1)]
+        return pd.DataFrame({"uf": uf, "referencia": refs, "aliquota_efetiva": valores, "arquivo": "x.pdf"})
+
+    def test_efetiva(self):
+        self.assertEqual(aliquotas.efetiva(17.0, 4.0491, 0.3442), 0.085)    # MT: base de 50%
+        self.assertEqual(aliquotas.efetiva(25.0, 5.2492, 1.3128), 0.25)     # arredondamento do ICMS por litro
+        self.assertEqual(aliquotas.efetiva(12.0, 4.0, 0.40), 0.1)           # outra base: fica a razão
+
+    def test_valor_isolado_e_ignorado(self):
+        s = st.serie_aliquotas(self.edicoes("AL", [0.19, 0.11, 0.19, 0.21]))
+        self.assertEqual(list(s.aliquota), [0.19, 0.21])
+        self.assertIn("ignorada", s.obs[0][0])
+
+    def test_mudanca_com_lacuna_fica_incerta(self):
+        ed = pd.DataFrame({"uf": "CE", "referencia": [D(2023, 12, 1), D(2024, 4, 1)],
+                           "aliquota_efetiva": [0.15, 0.20], "arquivo": "x.pdf"})
+        s = st.serie_aliquotas(ed)
+        self.assertIn("não confirmada", s.obs[1][0])
+
+    def test_montar(self):
+        pm = pd.DataFrame({"uf": "SP", "vigencia_inicio": [D(2026, 9, 1), D(2026, 9, 16)], "pmpf": [3.70, 3.80],
+                           "ato": ["1/2026", "2/2026"], "url": "u"})
+        al = pd.DataFrame({"uf": "SP", "inicio": [D(2026, 9, 1)], "aliquota": [0.12], "edicao": "x.pdf", "obs": [[]]})
+        dist = pd.DataFrame({"uf": "SP", "mes": [D(2026, 9, 1)], "preco": [3.20]})
+        df = st.montar(pm, al, dist, D(2026, 10, 20))
+        self.assertEqual(list(df.vigencia_inicio), [D(2026, 9, 1), D(2026, 9, 16), D(2026, 10, 1)])
+        self.assertEqual(list(df.icms_st_por_litro), [0.06, 0.072, 0.072])
+        self.assertEqual(df.vigencia_fim.iloc[0], D(2026, 9, 15))
+        self.assertIsNone(df.vigencia_fim.iloc[-1])
+        self.assertIn("usado o de 09/2026", df.observacao.iloc[-1])   # outubro sem preço publicado
+
+    def test_view_soma_icms_st(self):
+        con = banco()
+        con.execute("INSERT INTO produto VALUES ('etanol', 'Etanol hidratado', 'R$/l')")
+        ini, fim = semana(0)
+        con.execute("INSERT INTO preco_revenda_semanal VALUES (?, ?, '3550308', 'etanol', 100, 4.2, "
+                    "NULL, NULL, NULL, NULL, 'ANP', NULL, 'teste')", [ini, fim])
+        con.execute("INSERT INTO preco_distribuicao_semanal VALUES (?, ?, '3550308', 'etanol', 3.6, NULL, "
+                    "'ANP', NULL, 'teste')", [ini, fim])
+        st.gravar(con, pd.DataFrame([{"uf": "SP", "vigencia_inicio": D(2026, 11, 1), "vigencia_fim": None,
+                                      "pmpf": 4.1, "aliquota": 0.12, "icms_st_por_litro": 0.06, "metodo": st.METODO,
+                                      "fonte_ato": "a", "fonte_url": "u", "observacao": ""}]))
+        m, sem = con.execute("SELECT margem_bruta_posto, etanol_sem_ajuste_icms "
+                             "FROM v_margem_posto_semanal_com_estimativa").fetchone()
+        self.assertAlmostEqual(m, 0.54)
+        self.assertFalse(sem)
 
 
 if __name__ == "__main__":
