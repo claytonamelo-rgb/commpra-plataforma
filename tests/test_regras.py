@@ -203,6 +203,21 @@ class Exportador(unittest.TestCase):
         dados = self.mod.exportar_produto(con, "gasolina_comum", semana(2)[1], n=3)
         self.assertEqual(dados["est"], 1)
 
+    def test_procedencia_e_icms(self):
+        con = banco()
+        con.execute("INSERT INTO produto VALUES ('etanol', 'Etanol hidratado', 'R$/l')")
+        for i in range(3):
+            ini, fim = semana(i)
+            orig = "repetido" if i == 1 else "ANP"
+            con.execute("INSERT INTO preco_revenda_semanal VALUES (?, ?, '3550308', 'etanol', 100, 4.2, "
+                        "NULL, NULL, NULL, NULL, ?, NULL, 'teste')", [ini, fim, orig])
+            con.execute("INSERT INTO preco_distribuicao_semanal VALUES (?, ?, '3550308', 'etanol', 3.6, NULL, "
+                        "?, NULL, 'teste')", [ini, fim, "repetido" if i == 2 else "ANP"])
+        loc = self.mod.exportar_produto(con, "etanol", semana(2)[1], n=3)["loc"]["3550308"]
+        self.assertEqual(loc["rr"], [1])
+        self.assertEqual(loc["dr"], [2])
+        self.assertEqual(loc["ia"], [0, 1, 2])      # tabela de ICMS-ST vazia: nenhuma semana ajustada
+
     def test_produto_sem_dados(self):
         dados = self.mod.exportar_produto(banco(), "gasolina_comum", semana(2)[1], n=3)
         self.assertIsNone(dados["est"])

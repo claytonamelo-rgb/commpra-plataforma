@@ -206,6 +206,13 @@ input[type=date],input[type=search]{font:inherit;font-size:14px;min-height:38px;
       </sc-for>
     </section>
 
+    <sc-if value="{{showAviso}}" hint-placeholder-val="{{ false }}">
+      <section aria-label="Avisos sobre os dados" class="card" style="padding: 12px 16px; background: #FCEBDD; border-color: #E8B48F; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #6B2806">
+        <sc-if value="{{icmsOn}}" hint-placeholder-val="{{ false }}"><span>{{icmsTxt}}</span></sc-if>
+        <sc-if value="{{repOn}}" hint-placeholder-val="{{ false }}"><span>{{repTxt}}</span></sc-if>
+      </section>
+    </sc-if>
+
     <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start">
 
       <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
@@ -229,6 +236,7 @@ input[type=date],input[type=search]{font:inherit;font-size:14px;min-height:38px;
             <span style="color: #1D4ED8">Revenda {{hv.rev}}</span>
             <span style="color: #C2410C">Distribuição {{hv.dist}}</span>
             <span style="color: #0F766E">Margem {{hv.margin}}</span>
+            <span style="color: #8A3208; font-weight: 600">{{hv.obs}}</span>
           </div>
 
           <div style="position: relative; cursor: crosshair" onMouseMove="{{onMove}}" onMouseLeave="{{onLeave}}" role="img" aria-label="{{chartAria}}">
@@ -293,11 +301,11 @@ input[type=date],input[type=search]{font:inherit;font-size:14px;min-height:38px;
           <div style="overflow-x: auto">
             <table class="num">
               <thead>
-                <tr><th scope="col">Semana</th><th scope="col">Distribuição</th><th scope="col">Revenda média</th><th scope="col">Distribuição média</th><th scope="col">Margem bruta</th><th scope="col">Margem %</th><th scope="col">Postos</th></tr>
+                <tr><th scope="col">Semana</th><th scope="col">Distribuição</th><th scope="col">Revenda média</th><th scope="col">Distribuição média</th><th scope="col">Margem bruta</th><th scope="col">Margem %</th><th scope="col">Postos</th><th scope="col">Observação</th></tr>
               </thead>
               <tbody>
                 <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
-                  <tr><td>{{r.week}}</td><td><span class="{{r.badgeCls}}">{{r.badge}}</span></td><td style="font-weight: 600; color: #1D4ED8">{{r.rev}}</td><td style="color: #C2410C">{{r.dist}}</td><td style="font-weight: 600; color: #0F766E">{{r.margin}}</td><td>{{r.pct}}</td><td>{{r.postos}}</td></tr>
+                  <tr><td>{{r.week}}</td><td><span class="{{r.badgeCls}}">{{r.badge}}</span></td><td style="font-weight: 600; color: #1D4ED8">{{r.rev}}</td><td style="color: #C2410C">{{r.dist}}</td><td style="font-weight: 600; color: #0F766E">{{r.margin}}</td><td>{{r.pct}}</td><td>{{r.postos}}</td><td style="text-align: left; color: #8A3208">{{r.obs}}</td></tr>
                 </sc-for>
               </tbody>
             </table>
@@ -351,12 +359,12 @@ var FUELS = [
 ];
 // Dados reais exportados por design/maquete-painel/exportar_dados.py (enviados como assets do canvas)
 var URLS = {
-  locais: '/_blob/21c15ba6cb39f4922b44385c5160cf8a',
-  gasolina_comum: '/_blob/62840491a0660ed0e538d0b259e1fd64',
-  gasolina_aditivada: '/_blob/0161ffb000a4618c7932d5f97a6f9d82',
-  etanol: '/_blob/5555782675d01f33f03f7a1862dfa8a6',
-  diesel_s10: '/_blob/d38fc43851ef12c39711ad8f5948ffe6',
-  diesel_s500: '/_blob/4599a2edc3e6c2ea93075b9c6cf12a9e'
+  locais: '/_blob/5b35e7f499c0c6c1fc7020a6053ed447',
+  gasolina_comum: '/_blob/fe933b317f4e042b5c577ac932bf0273',
+  gasolina_aditivada: '/_blob/4af7547368eb3daa549cbec29115bbe2',
+  etanol: '/_blob/f898bd93a41b013c8b2f9f1ea3484925',
+  diesel_s10: '/_blob/9a7385606351b346b6c2df3b7f843281',
+  diesel_s500: '/_blob/d805298e7e257cb832bae859b020363b'
 };
 var REGIONS = [['N', 'Norte'], ['NE', 'Nordeste'], ['CO', 'Centro-Oeste'], ['SE', 'Sudeste'], ['S', 'Sul']];
 var REGNAME = {}; REGIONS.forEach(function (r) { REGNAME[r[0]] = r[1]; });
@@ -415,10 +423,13 @@ class Component extends DCLogic {
     if (this.cache[ck]) return this.cache[ck];
     var D = this.data[fid], o = D.loc[lid];
     var out = [];
+    var marca = function (lista) { var m = {}; (lista || []).forEach(function (i) { m[i] = true; }); return m; };
+    var rr = marca(o && o.rr), dr = marca(o && o.dr), ia = marca(o && o.ia);
     for (var i = 0; i < D.n; i++) {
       var r = o && o.r[i] != null ? o.r[i] / 1000 : null;
       var d = o && o.d[i] != null ? o.d[i] / 1000 : null;
-      out.push({ rev: r, dist: d, margin: r != null && d != null ? r - d : null, postos: o ? o.k[i] : null, est: D.est != null && i >= D.est });
+      out.push({ rev: r, dist: d, margin: r != null && d != null ? r - d : null, postos: o ? o.k[i] : null, est: D.est != null && i >= D.est,
+        revRep: !!rr[i], distRep: !!dr[i], semIcms: !!ia[i] });
     }
     out.p5 = o ? o.p : null;
     out.temDist = !!o && o.d.some(function (v) { return v != null; });
@@ -487,19 +498,40 @@ class Component extends DCLogic {
     var winChips = wins.map(function (w) { return { l: w[1], cls: 'chip' + (s.win === w[0] ? ' on' : ''), pick: function () { self.setState({ win: w[0], hover: null }); } }; });
     var fromDate = new Date(weekEnd(off).getTime() - 6 * DAY);
 
+    // Procedência e ICMS-ST do etanol
+    var obsOf = function (p) {
+      var o = [];
+      if (p.revRep) o.push('Revenda repetida');
+      if (p.distRep) o.push('Distribuição repetida');
+      if (p.semIcms) o.push('Sem ICMS-ST');
+      return o.join(' · ');
+    };
+    var agregado = s.level === 'BR' || s.level === 'REG';
+    var etanolSemIcms = s.fuel === 'etanol' && (agregado || d.some(function (p) { return p.semIcms; }));
+    var icmsTxt = !etanolSemIcms ? '' : agregado
+      ? 'Etanol: o preço de distribuição da ANP não inclui o ICMS-ST, que varia por UF e não é ajustado em Brasil e regiões. A margem bruta mostrada inclui esse imposto e fica superestimada.'
+      : 'Etanol: o preço de distribuição da ANP não inclui o ICMS-ST, e o ajuste desta UF ainda não foi cadastrado' +
+        (d.every(function (p) { return p.margin == null || p.semIcms; }) ? '' : ' em parte do período') +
+        '. Nas semanas marcadas "Sem ICMS-ST", a margem bruta fica superestimada.';
+    var nRep = d.filter(function (p) { return p.revRep || p.distRep; }).length;
+
     // KPIs
     var u2 = unit.replace('R$', '').trim();
     var kpis = [
       { title: 'Preço médio de revenda (posto)', color: '#1D4ED8', est: false, cardStyle: '', value: rs(last.rev), unit: u2,
         d1: last.rev != null && prev.rev != null ? sgn(last.rev - prev.rev, fmt) + ' (' + sgn((last.rev - prev.rev) / prev.rev * 100, pct) + ') vs. semana anterior' : 'Sem dado na semana anterior',
         d1cls: last.rev != null && prev.rev != null ? dcls((last.rev - prev.rev) / prev.rev * 100) : 'flat',
-        d2: 'Dado oficial ANP · ' + semTxt + (last.postos ? ' · ' + last.postos.toLocaleString('pt-BR') + ' postos' : '') },
-      { title: 'Preço médio de distribuição', color: '#C2410C', est: temEst, cardStyle: temEst ? 'border: 1px dashed #C2410C' : '', value: rs(last.dist), unit: u2,
-        d1: !temEst ? 'Distribuição oficial em dia' : last.dist != null && lastOf.dist != null ? sgn(last.dist - lastOf.dist, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : 'Sem dado de distribuição', d1cls: last.dist != null && lastOf.dist != null ? dcls((last.dist - lastOf.dist) * 100) : 'flat',
-        d2: temEst ? 'Dado oficial da ANP previsto até 31/12' : 'Dado oficial ANP · ' + semTxt },
-      { title: 'Margem bruta do posto', color: '#0F766E', est: temEst, cardStyle: temEst ? 'border: 1px dashed #0F766E' : '', value: rs(last.margin), unit: u2,
-        d1: !temEst ? 'Dado oficial ANP' : last.margin != null && lastOf.margin != null ? sgn(last.margin - lastOf.margin, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : '—', d1cls: 'flat',
-        d2: last.margin != null ? pct(last.margin / last.rev * 100) + ' do preço de revenda' : '' },
+        d2: last.rev == null ? 'A ANP não pesquisou esta localidade na última semana'
+          : last.revRep ? 'A ANP não publicou esta semana: repetido o último preço publicado'
+          : 'Dado oficial ANP · ' + semTxt + (last.postos ? ' · ' + last.postos.toLocaleString('pt-BR') + ' postos' : '') },
+      { title: 'Preço médio de distribuição', color: '#C2410C', est: last.est && last.dist != null, cardStyle: last.est && last.dist != null ? 'border: 1px dashed #C2410C' : '', value: rs(last.dist), unit: u2,
+        d1: last.dist == null ? 'Sem dado de distribuição para esta localidade' : !last.est ? 'Dado oficial ANP' : last.dist != null && lastOf.dist != null ? sgn(last.dist - lastOf.dist, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : 'Sem dado de distribuição', d1cls: last.dist != null && lastOf.dist != null ? dcls((last.dist - lastOf.dist) * 100) : 'flat',
+        d2: last.dist == null ? 'A ANP não publicou distribuição aqui na última semana'
+          : last.distRep ? 'Repetido o último preço publicado pela ANP'
+          : last.est ? 'Dado oficial da ANP previsto até 31/12' : semTxt },
+      { title: 'Margem bruta do posto', color: '#0F766E', est: last.est && last.margin != null, cardStyle: last.est && last.margin != null ? 'border: 1px dashed #0F766E' : '', value: rs(last.margin), unit: u2,
+        d1: last.margin == null ? 'Sem margem: falta o preço de distribuição' : !last.est ? 'Dado oficial ANP' : last.margin != null && lastOf.margin != null ? sgn(last.margin - lastOf.margin, fmt) + ' vs. último dado oficial (' + dm(ofE) + ')' : '—', d1cls: 'flat',
+        d2: last.margin == null ? '' : (etanolSemIcms ? 'Sem ICMS-ST: superestimada · ' : '') + pct(last.margin / last.rev * 100) + ' do preço de revenda' },
       { title: 'Chance de a estimativa acertar com ±5%', color: '#525A66', est: false, cardStyle: '', value: probTxt(all.p5), unit: '',
         d1: all.p5 == null ? 'Sem histórico de distribuição para medir' : 'Distribuição estimada a até ±5% do valor oficial', d1cls: 'flat',
         d2: geoName + ' · ' + fuel.l + ' · testes dos últimos 2 anos' }
@@ -541,7 +573,8 @@ class Component extends DCLogic {
     var hi2 = s.hover == null ? N - 1 : Math.max(0, Math.min(N - 1, s.hover));
     var hp = d[hi2], he = weekEnd(off + hi2), hs = new Date(he.getTime() - 6 * DAY);
     var hv = { week: 'Semana ' + dm(hs) + ' a ' + dmy(he), est: hp.est && hp.dist != null,
-      rev: rs(hp.rev), dist: rs(hp.dist), margin: hp.margin == null ? '—' : rs(hp.margin) + ' (' + pct(hp.margin / hp.rev * 100) + ')' };
+      rev: rs(hp.rev), dist: rs(hp.dist), margin: hp.margin == null ? '—' : rs(hp.margin) + ' (' + pct(hp.margin / hp.rev * 100) + ')',
+      obs: obsOf(hp) };
     var onMove = function (e) {
       var rc = e.currentTarget.getBoundingClientRect();
       var vx = (e.clientX - rc.left) / rc.width * W;
@@ -574,7 +607,7 @@ class Component extends DCLogic {
       rows.push({ week: dm(s2) + ' a ' + dm(e2) + '/' + String(e2.getUTCFullYear()).slice(2),
         badge: semDist ? 'Sem dado' : p.est ? 'Estimada' : 'Oficial', badgeCls: semDist ? 'badge' : p.est ? 'badge est' : 'badge of',
         rev: f3(p.rev), dist: f3(p.dist), margin: f3(p.margin), pct: p.margin == null ? '—' : pct(p.margin / p.rev * 100),
-        postos: p.postos == null ? '—' : p.postos.toLocaleString('pt-BR') });
+        postos: p.postos == null ? '—' : p.postos.toLocaleString('pt-BR'), obs: obsOf(p) || '—' });
     }
 
     // Comparativo
@@ -612,6 +645,8 @@ class Component extends DCLogic {
 
     return {
       loading: false, ready: true, loadMsg: '', temEst: temEst,
+      icmsOn: etanolSemIcms, icmsTxt: icmsTxt, repOn: nRep > 0, showAviso: etanolSemIcms || nRep > 0,
+      repTxt: nRep + (nRep === 1 ? ' semana' : ' semanas') + ' do período sem publicação da ANP: o último preço publicado foi repetido (marcadas na tabela e ao passar o mouse sobre o gráfico).',
       sideRev: 'Revenda: até ' + dmy(lastE), sideDist: 'Distribuição oficial: até ' + dmy(ofE), endTxt: dmy(lastE),
       crumb: crumb, titleText: titleText, subtitleText: subtitleText, unit: unit,
       levels: levels, isReg: s.level === 'REG', isUf: s.level === 'UF', isMun: s.level === 'MUN',
