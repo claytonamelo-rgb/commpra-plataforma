@@ -277,5 +277,40 @@ class IcmsStEtanol(unittest.TestCase):
         self.assertFalse(sem)
 
 
+    def test_rotina_so_regrava_quando_muda(self):
+        con = banco()
+        con.execute("INSERT INTO local VALUES ('SP', 'uf', 'São Paulo', 'SP', 'SE', 35)")
+        con.execute("INSERT INTO produto VALUES ('etanol', 'Etanol hidratado', 'R$/l')")
+        ini, fim = D(2020, 8, 2), D(2020, 8, 8)
+        con.execute("INSERT INTO preco_distribuicao_semanal VALUES (?, ?, 'SP', 'etanol', 2.5, NULL, 'ANP', NULL, "
+                    "'teste')", [ini, fim])
+        bruto = pd.DataFrame({"uf": "SP", "vigencia_inicio": [D(2020, 7, 16)], "pmpf": [3.0], "ato": "1/2020",
+                              "vigencia_de": "ato", "publicado": D(2020, 7, 10), "url": "u"})
+        ed = pd.DataFrame({"uf": "SP", "referencia": [D(2021, 3, 1)], "aliquota_efetiva": [0.133],
+                           "arquivo": "x.pdf"})
+        logs = []
+        log = lambda con, f, a, d: logs.append(a)  # noqa: E731
+        with mock.patch.object(st.pmpf, "coletar", return_value=bruto), \
+                mock.patch.object(st.aliquotas, "tabela", return_value=ed), \
+                mock.patch.object(st.dt, "date", wraps=dt.date) as data:
+            data.today.return_value = D(2020, 9, 10)
+            st.atualizar(con, log, baixar=False)
+            st.atualizar(con, log, baixar=False)
+            con.execute("INSERT INTO preco_distribuicao_semanal VALUES (?, ?, 'SP', 'etanol', 2.6, NULL, 'ANP', "
+                        "NULL, 'teste')", [D(2020, 9, 6), D(2020, 9, 12)])
+            st.atualizar(con, log, baixar=False)
+        self.assertEqual([a for a in logs if a != "aviso"], ["carregado", "verificado", "carregado"])
+        self.assertEqual(con.execute("SELECT round(icms_st_por_litro, 4) FROM icms_st_etanol "
+                                     "ORDER BY vigencia_inicio").fetchall(), [(0.0665,), (0.0532,)])
+
+    def test_conferir(self):
+        df = pd.DataFrame({"uf": ["SP", "SP"], "vigencia_inicio": [D(2026, 10, 1), D(2026, 11, 1)],
+                           "vigencia_fim": [D(2026, 10, 31), None], "pmpf": [3.0, 3.9]})
+        avisos = st.conferir(df, D(2026, 11, 30))
+        self.assertTrue(any("UFs sem ICMS-ST vigente" in a and "SP" not in a.split(":")[1].split(", ")
+                            for a in avisos))
+        self.assertTrue(any("mais de 20%" in a for a in avisos))
+
+
 if __name__ == "__main__":
     unittest.main()

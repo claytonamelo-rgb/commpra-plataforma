@@ -1,7 +1,10 @@
 """Monta e grava a tabela icms_st_etanol (ver docs/processos/icms-st-etanol.md).
 
-    .venv/bin/python -m commpra.icms.st            # baixa o que for novo (CONFAZ e Fecombustíveis) e regrava
-    .venv/bin/python -m commpra.icms.st --sem-baixar
+    .venv/bin/python -m commpra.icms.st              # baixa o que for novo e regrava se algo mudou
+    .venv/bin/python -m commpra.icms.st --sem-baixar # só recalcula
+    .venv/bin/python -m commpra.icms.st --forcar     # regrava mesmo sem mudança
+
+Roda também dentro da rotina diária (commpra.atualizar), depois da carga da ANP.
 
 Por UF e período:  icms_st_por_litro = alíquota efetiva × (PMPF − preço médio de distribuição da UF no mês)
 - PMPF do AEHC: Atos COTEPE/PMPF (commpra.icms.pmpf).
@@ -120,19 +123,67 @@ def gravar(con, df: pd.DataFrame):
     con.execute("COMMIT")
 
 
-def main():
-    baixar = "--sem-baixar" not in sys.argv
+def _iguais(a: pd.DataFrame, b: pd.DataFrame) -> bool:
+    cols = ["uf", "vigencia_inicio", "vigencia_fim", "pmpf", "aliquota", "icms_st_por_litro", "observacao"]
+    if len(a) != len(b):
+        return False
+    norm = lambda d: d[cols].astype(str).sort_values(["uf", "vigencia_inicio"]).reset_index(drop=True)  # noqa: E731
+    return norm(a).equals(norm(b))
+
+
+def conferir(df: pd.DataFrame, hoje: dt.date) -> list:
+    """Avisos do passo 5 do processo: UF sem período vigente, PMPF fora de R$ 2–8/l, salto acima de 20%."""
+    avisos = []
+    vig = df[df.vigencia_fim.isna()]
+    faltam = sorted(set(aliquotas.UFS) - set(vig.uf))
+    if faltam:
+        avisos.append(f"UFs sem ICMS-ST vigente: {', '.join(faltam)}")
+    fora = vig[(vig.pmpf < 2) | (vig.pmpf > 8)]
+    if len(fora):
+        avisos.append("PMPF fora de R$ 2–8/l: " + ", ".join(f"{r.uf} {r.pmpf:.4f}" for r in fora.itertuples()))
+    for uf, g in df.sort_values("vigencia_inicio").groupby("uf"):
+        if len(g) > 1 and abs(g.pmpf.iloc[-1] / g.pmpf.iloc[-2] - 1) > 0.2:
+            avisos.append(f"{uf}: PMPF variou mais de 20% ({g.pmpf.iloc[-2]:.4f} → {g.pmpf.iloc[-1]:.4f})")
+    return avisos
+
+
+def atualizar(con, log, baixar=True):
+    """Passo da rotina diária (commpra.atualizar): baixa atos e tabelas novos, recalcula e só regrava a tabela
+    se algo mudou (novo PMPF, nova alíquota ou nova semana de distribuição)."""
     if baixar:
-        aliquotas.baixar()
-    pm = pmpf.serie(pmpf.coletar())   # só baixa atos ainda não guardados
-    al = serie_aliquotas(aliquotas.tabela())
-    con = carga.conectar()
-    df = montar(pm, al, dist_mensal(con), dt.date.today())
+        try:
+            n = aliquotas.baixar(log=lambda *_: None)
+            if n:
+                log(con, "icms_st_etanol", "baixado", f"{n} tabela(s) nova(s) da Fecombustíveis")
+        except Exception as e:  # noqa: BLE001
+            log(con, "icms_st_etanol", "erro", f"tabelas da Fecombustíveis: {e}")
+    try:
+        bruto = pmpf.coletar(log=lambda *_: None)      # só baixa atos ainda não guardados
+    except Exception as e:  # noqa: BLE001
+        log(con, "icms_st_etanol", "erro", f"atos do CONFAZ: {e}")
+        return
+    df = montar(pmpf.serie(bruto), serie_aliquotas(aliquotas.tabela(log=lambda *_: None)), dist_mensal(con),
+                dt.date.today())
+    for a in conferir(df, dt.date.today()):
+        log(con, "icms_st_etanol", "aviso", a)
+    atual = con.execute("SELECT * FROM icms_st_etanol").df()
+    for c in ("vigencia_inicio", "vigencia_fim"):
+        atual[c] = pd.to_datetime(atual[c]).dt.date.where(atual[c].notna(), None)
+    if _iguais(df, atual):
+        log(con, "icms_st_etanol", "verificado", "sem mudanças")
+        return
     gravar(con, df)
-    con.execute("INSERT INTO carga_log VALUES (now(), 'icms_st_etanol', 'carregado', ?)",
-                [f"{len(df)} períodos, {df.uf.nunique()} UFs, até {df.vigencia_inicio.max()}"])
-    print(f"{len(df)} períodos gravados para {df.uf.nunique()} UFs")
-    print(df.groupby("uf").icms_st_por_litro.describe()[["min", "50%", "max"]].round(3).T.to_string())
+    log(con, "icms_st_etanol", "carregado", f"{len(df)} períodos, {df.uf.nunique()} UFs, até {df.vigencia_inicio.max()}")
+
+
+def main():
+    from ..atualizar import _log
+    con = carga.conectar()
+    if "--forcar" in sys.argv:
+        con.execute("DELETE FROM icms_st_etanol")
+    atualizar(con, _log, baixar="--sem-baixar" not in sys.argv)
+    print(con.execute("SELECT uf, round(icms_st_por_litro, 3) FROM icms_st_etanol WHERE vigencia_fim IS NULL "
+                      "ORDER BY 1").df().set_index("uf").T.to_string())
 
 
 if __name__ == "__main__":

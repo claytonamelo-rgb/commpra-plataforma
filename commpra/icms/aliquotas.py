@@ -11,6 +11,7 @@ por litro da tabela, de onde sai a alíquota efetiva = ICMS / PMPF.
 import datetime as dt
 import json
 import re
+import sys
 import time
 import zlib
 from urllib.parse import quote
@@ -39,14 +40,19 @@ def _candidatos(ano, m):
             (16, f"Carga tributria estadual - 16 {M} {ano}.pdf")]
 
 
-def baixar(log=print):
-    """Baixa as edições ainda não guardadas, de INICIO até o mês corrente."""
+def baixar(log=print, tudo=False) -> int:
+    """Baixa as edições ainda não guardadas até o mês corrente. Por padrão, só a partir do mês da edição mais
+    recente já guardada (as lacunas antigas não voltam a ser procuradas); tudo=True procura desde INICIO.
+    Devolve quantas edições novas foram baixadas."""
     PASTA.mkdir(parents=True, exist_ok=True)
     hoje = dt.date.today()
     s = requests.Session()
-    for ano in range(INICIO[0], hoje.year + 1):
+    guardadas = sorted(PASTA.glob("*.pdf"))
+    inicio = INICIO if tudo or not guardadas else tuple(int(x) for x in guardadas[-1].name[:7].split("-"))
+    novas = 0
+    for ano in range(inicio[0], hoje.year + 1):
         for m in range(1, 13):
-            if (ano, m) < INICIO or (ano, m) > (hoje.year, hoje.month):
+            if (ano, m) < inicio or (ano, m) > (hoje.year, hoje.month):
                 continue
             for dia, nome in _candidatos(ano, m):
                 arq = PASTA / f"{ano}-{m:02d}-{dia:02d}__{nome}"
@@ -56,7 +62,11 @@ def baixar(log=print):
                 time.sleep(0.2)
                 if r.status_code == 200 and r.content[:4] == b"%PDF":
                     arq.write_bytes(r.content)
+                    novas += 1
                     log(f"  baixado {arq.name}")
+                elif r.status_code not in (200, 403, 404):
+                    r.raise_for_status()
+    return novas
 
 
 def _linhas(pdf: bytes):
@@ -148,7 +158,7 @@ def tabela(log=print) -> pd.DataFrame:
 
 
 def main():
-    baixar()
+    baixar(tudo="--tudo" in sys.argv)
     df = tabela()
     print(f"{df.referencia.nunique()} edições, {df.uf.nunique()} UFs")
     piv = df.pivot_table(index="referencia", columns="uf", values="aliquota_efetiva")

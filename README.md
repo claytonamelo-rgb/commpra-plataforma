@@ -39,7 +39,7 @@ Na primeira vez, `commpra.atualizar --forcar` baixa todos os arquivos da ANP (ce
   `cp ops/launchd/br.commpra.atualizar.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/br.commpra.atualizar.plist`.
   O plist tem o caminho absoluto da pasta do projeto; ajuste-o se a pasta mudar.
 - **Logs:** a saída de cada execução vai para `logs/atualizar-AAAA-MM.log`. Cada etapa também fica na tabela `carga_log` do banco.
-- **Falhas:** qualquer erro (página fora do ar, download incompleto, falha na carga ou na estimativa) é registrado com ação `erro`, e a rotina termina com código de saída 1. Para ver os últimos: `SELECT * FROM carga_log WHERE acao = 'erro' ORDER BY 1 DESC LIMIT 20`.
+- **Falhas:** qualquer erro (página fora do ar, download incompleto, falha na carga, na estimativa ou no ICMS-ST do etanol) é registrado com ação `erro`, e a rotina termina com código de saída 1. Para ver os últimos: `SELECT * FROM carga_log WHERE acao = 'erro' ORDER BY 1 DESC LIMIT 20`.
 - **Recuperação:** uma carga que falhou fica pendente (`fonte_arquivo.carregado_em` vazio ou anterior ao download) e é refeita sozinha na execução seguinte, mesmo sem arquivo novo. Para forçar tudo de novo: `--forcar`.
 - **Maquete:** depois de uma atualização, `design/maquete-painel/exportar_dados.py` gera os JSON da maquete (ver a linha da pasta na tabela acima).
 
@@ -50,4 +50,4 @@ Na primeira vez, `commpra.atualizar --forcar` baixa todos os arquivos da ANP (ce
 - **Lacunas:** semana sem preço publicado pela ANP repete o último preço publicado (`origem='repetido'`, `semana_ref` = semana copiada), até 26 semanas (`MAX_SEMANAS_REPETIDAS`). Lacunas mais longas ficam vazias. Os períodos que exigem aviso ao usuário estão em `aviso_periodo`.
 - **Distribuição:** o preço vem das séries semanais próprias da ANP (`pdc/semanal`), desde 23/08/2020. A margem bruta do posto é o preço de revenda menos o preço de distribuição, na mesma semana, local e produto.
 - **Distribuição estimada:** nas semanas que a ANP ainda não publicou, o preço de distribuição é estimado (`preco_distribuicao_estimado`). O app lê `v_margem_posto_semanal_com_estimativa`, que usa o oficial quando existe e traz, por local, a probabilidade de a estimativa ficar a até ±5% do oficial (`prob_dentro_5pct`, de `estimativa_acerto`). As estimativas têm versões imutáveis, e os valores oficiais ficam guardados como publicados (`preco_distribuicao_publicacao`), para o placar. Ver `docs/metodologia/estimativa-distribuicao.md`.
-- **Etanol:** o preço de distribuição é ajustado pelo ICMS-ST (tabela `icms_st_etanol`, desde 08/2020). Carga: `.venv/bin/python -m commpra.icms.st` (ainda manual; ver `docs/processos/icms-st-etanol.md`).
+- **Etanol:** o preço de distribuição é ajustado pelo ICMS-ST (tabela `icms_st_etanol`, desde 08/2020). Atualizada pela rotina diária (passo `commpra.icms.st`; ver `docs/processos/icms-st-etanol.md`).

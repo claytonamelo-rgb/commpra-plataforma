@@ -8,9 +8,9 @@ Gasolina e diesel **não** precisam do ajuste. Desde 2023, o ICMS deles é monof
 
 ## Quem faz e quando
 
-- **Responsável:** Claude, por uma tarefa agendada do Claude, com revisão do responsável pelo produto.
-- **Quando:** todo dia, do dia 1 ao 10 de cada mês, às 09:00. A primeira execução do mês que encontrar e gravar os valores novos registra o mês como concluído, e as execuções seguintes daquele mês terminam sem fazer nada.
-- **Controle:** a tabela `carga_log` recebe `fonte='icms_st_etanol'`, `acao='concluido'` e `detalhe='AAAA-MM'` quando o mês fica completo.
+- **Automático:** a rotina diária (`commpra.atualizar`, às 8h e às 20h pelo launchd) roda `commpra.icms.st` depois da carga da ANP. Ela baixa os atos novos do CONFAZ e a tabela do mês da Fecombustíveis, recalcula a tabela e só a regrava se algo mudou (PMPF, alíquota ou média mensal da distribuição).
+- **Revisão:** o responsável pelo produto confere, uma vez por mês, os avisos e as mudanças de alíquota.
+- **Controle:** a tabela `carga_log` recebe `fonte='icms_st_etanol'` com `acao` = `carregado` (tabela regravada), `verificado` (sem mudanças), `baixado` (tabela nova da Fecombustíveis), `aviso` (conferências do passo 5) ou `erro` (a rotina sai com código 1).
 
 ## Fontes
 
@@ -34,13 +34,12 @@ ICMS-ST a somar ao preço ANP               = aliquota × PMPF − ICMS próprio
 
 ## Passo a passo (a cada execução)
 
-1. Ver em `carga_log` se o mês corrente já está `concluido`. Se estiver, encerrar.
-2. Localizar no CONFAZ o(s) Ato(s) COTEPE/ICMS de PMPF publicados desde a última vigência gravada em `icms_st_etanol`.
-3. Para cada uma das 27 UFs: ler o PMPF do AEHC, a alíquota vigente e qualquer regra própria.
-4. Gravar ou atualizar `icms_st_etanol`: fechar a vigência anterior e inserir a nova, com `fonte_ato`, `fonte_url` e `coletado_em`.
-5. Conferir: nenhuma UF faltando, PMPF entre R$ 2 e R$ 8/l, variação em relação ao mês anterior abaixo de 20%. O que fugir disso vai para `observacao` e para o resumo enviado ao responsável.
-6. Se todos os atos do mês anterior já estiverem publicados e gravados, registrar `concluido`. Se ainda faltar publicação, registrar `verificado` com o que falta. A próxima execução tenta de novo.
-7. Enviar um resumo: UFs atualizadas, mudanças de alíquota e exceções.
+1. Baixar os Atos COTEPE/PMPF ainda não guardados e a edição da Fecombustíveis do mês corrente (as lacunas antigas não voltam a ser procuradas; `python -m commpra.icms.aliquotas --tudo` procura de novo).
+2. Montar a série de PMPF e a de alíquotas efetivas por UF e calcular `icms_st_por_litro` por UF e período (ver Implementação).
+3. Conferir: nenhuma UF sem período vigente, PMPF vigente entre R$ 2 e R$ 8/l, variação do último PMPF abaixo de 20%. O que fugir disso vai para `carga_log` como `aviso`.
+4. Comparar com a tabela gravada e regravá-la inteira só se houver diferença.
+
+Revisão mensal (pessoa): ler os avisos e as `observacao` novas, conferir na legislação as mudanças de alíquota e, se uma edição da Fecombustíveis estiver errada, registrar a correção aqui.
 
 ## Histórico
 
@@ -49,13 +48,14 @@ A carga inicial cobre desde **agosto de 2020**, início da série semanal de dis
 ## Implementação (carga de 30/11/2026)
 
 ```
-.venv/bin/python -m commpra.icms.st              # baixa atos e tabelas novos e refaz icms_st_etanol inteira
-.venv/bin/python -m commpra.icms.st --sem-baixar # só recalcula (ex.: depois de nova semana de distribuição)
+.venv/bin/python -m commpra.icms.st              # o mesmo passo da rotina diária, avulso
+.venv/bin/python -m commpra.icms.st --sem-baixar # só recalcula
+.venv/bin/python -m commpra.icms.st --forcar     # regrava mesmo sem mudança
 ```
 
 - **PMPF** (`commpra/icms/pmpf.py`): lista de atos em https://www.confaz.fazenda.gov.br/legislacao/atos-pmpf (uma página por ano). Lê a coluna AEHC de cada ato. A vigência vem de "a partir do dia…"; atos que só alteram outro ato valem a partir da publicação no DOU. Tabelas de retificação ("leia-se") substituem as anteriores; "***" (não alterado) é ignorado. HTML guardado em `data/raw/confaz/`. 221 atos desde 2020.
 - **Alíquota** (`commpra/icms/aliquotas.py`): em vez de ler a legislação das 27 UFs, usa as tabelas mensais "Tributação dos Combustíveis por Estado" da Fecombustíveis/CNC, que trazem por UF a alíquota, o PMPF e o ICMS por litro do etanol hidratado. A **alíquota efetiva** gravada é ICMS por litro ÷ PMPF, que já considera reduções de base (MT: base de 50% do PMPF, então 17% vira 8,5%). PDFs guardados em `data/raw/fecombustiveis/`. Cada edição vale a partir da data de referência (dia 1º, às vezes dia 16).
-- **Preço de distribuição:** média das semanas oficiais da ANP da UF no mês. No mês corrente, a média é parcial e muda a cada semana publicada; por isso a carga deve ser refeita depois de cada atualização da distribuição.
+- **Preço de distribuição:** média das semanas oficiais da ANP da UF no mês. No mês corrente, a média é parcial e muda a cada semana publicada; a rotina diária recalcula.
 - **Períodos:** um novo começa a cada mudança de PMPF, de alíquota ou de mês. ICMS-ST negativo (distribuição acima do PMPF) vira zero.
 
 ### Lacunas e regras adotadas (registradas em `observacao`)
@@ -72,5 +72,4 @@ A carga inicial cobre desde **agosto de 2020**, início da série semanal de dis
 
 ### Pendente
 
-- Automatizar: hoje a carga é manual. Ela deveria rodar depois de cada atualização da distribuição (`--sem-baixar`) e, uma vez por mês, com download.
 - Conferir na legislação as mudanças de alíquota sem data confirmada e o caso de BA em 2026.

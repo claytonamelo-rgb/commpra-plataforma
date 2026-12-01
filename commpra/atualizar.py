@@ -7,7 +7,9 @@
 4. Se algum arquivo de uma fonte mudou, recarrega a fonte inteira no banco (absorve revisões da ANP).
    Uma carga que falhou fica pendente (carregado_em vazio ou anterior ao download) e é refeita na execução seguinte.
 5. Estima a distribuição nas semanas que a ANP ainda não publicou (commpra.estimativa.producao).
-6. Registra tudo em carga_log. Se houve algum erro, sai com código 1 (o agendador e o log mostram a falha).
+6. Atualiza o ICMS-ST do etanol (commpra.icms.st): atos novos do CONFAZ, tabela nova da Fecombustíveis e
+   média mensal da distribuição. Só regrava a tabela se algo mudou.
+7. Registra tudo em carga_log. Se houve algum erro, sai com código 1 (o agendador e o log mostram a falha).
 
 Uso:  .venv/bin/python -m commpra.atualizar          # verifica e atualiza
       .venv/bin/python -m commpra.atualizar --forcar # recarrega mesmo sem mudança
@@ -26,6 +28,7 @@ import yaml
 
 from . import carga
 from .estimativa import producao
+from .icms import st
 
 UA = {"User-Agent": "commpra-coletor/1.0 (dados abertos ANP; coleta 1-2x/dia)"}
 # Arquivos anuais novos que devem ser adotados automaticamente, por fonte
@@ -174,6 +177,14 @@ def atualizar(forcar=False) -> int:
         except Exception:  # noqa: BLE001  (não havia transação aberta)
             pass
         _log(con, "estimativa", "erro", f"falha na estimativa: {e}")
+    try:
+        st.atualizar(con, _log)
+    except Exception as e:  # noqa: BLE001
+        try:
+            con.execute("ROLLBACK")
+        except Exception:  # noqa: BLE001  (não havia transação aberta)
+            pass
+        _log(con, "icms_st_etanol", "erro", f"falha no ICMS-ST do etanol: {e}")
     if ERROS:
         print(f"{len(ERROS)} erro(s) nesta execução:", *ERROS, sep="\n  ")
     con.close()
