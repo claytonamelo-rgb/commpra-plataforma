@@ -115,16 +115,22 @@ def dist_mensal(con) -> pd.DataFrame:
 
 def gravar(con, df: pd.DataFrame):
     con.execute("BEGIN")
-    con.execute("DELETE FROM icms_st_etanol")
-    con.register("novo", df.assign(coletado_em=pd.Timestamp.now()))
-    con.execute("""INSERT INTO icms_st_etanol SELECT uf, vigencia_inicio, vigencia_fim, pmpf, aliquota,
-                   icms_st_por_litro, metodo, fonte_ato, fonte_url, observacao, coletado_em FROM novo""")
-    con.unregister("novo")
-    con.execute("COMMIT")
+    try:
+        con.register("novo_icms", df.assign(coletado_em=pd.Timestamp.now()))
+        con.execute("DELETE FROM icms_st_etanol")
+        con.execute("""INSERT INTO icms_st_etanol SELECT uf, vigencia_inicio, vigencia_fim, pmpf, aliquota,
+                       icms_st_por_litro, metodo, fonte_ato, fonte_url, observacao, coletado_em FROM novo_icms""")
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+    finally:
+        con.unregister("novo_icms")
 
 
 def _iguais(a: pd.DataFrame, b: pd.DataFrame) -> bool:
-    cols = ["uf", "vigencia_inicio", "vigencia_fim", "pmpf", "aliquota", "icms_st_por_litro", "observacao"]
+    cols = ["uf", "vigencia_inicio", "vigencia_fim", "pmpf", "aliquota", "icms_st_por_litro",
+            "metodo", "fonte_ato", "fonte_url", "observacao"]
     if len(a) != len(b):
         return False
     norm = lambda d: d[cols].astype(str).sort_values(["uf", "vigencia_inicio"]).reset_index(drop=True)  # noqa: E731
@@ -147,7 +153,25 @@ def conferir(df: pd.DataFrame, hoje: dt.date) -> list:
     return avisos
 
 
-def atualizar(con, log, baixar=True):
+def validar_cobertura(df, atual, hoje):
+    """Uma coleta parcial nunca substitui a base inteira, nem na primeira carga ou com --forcar."""
+    if df.empty:
+        raise ValueError("ICMS-ST: coleta vazia; tabela anterior preservada")
+    vigentes = df[(df.vigencia_inicio <= hoje) &
+                  (df.vigencia_fim.isna() | (df.vigencia_fim >= hoje))]
+    faltam = set(aliquotas.UFS) - set(vigentes.uf)
+    if faltam:
+        raise ValueError("ICMS-ST: coleta incompleta, UFs sem período vigente: " + ", ".join(sorted(faltam)))
+    if not atual.empty:
+        inicio_antigo = atual.groupby("uf").vigencia_inicio.min()
+        inicio_novo = df.groupby("uf").vigencia_inicio.min()
+        perdas = [uf for uf, inicio in inicio_antigo.items()
+                  if uf not in inicio_novo or inicio_novo[uf] > inicio]
+        if perdas:
+            raise ValueError("ICMS-ST: perda de cobertura histórica: " + ", ".join(sorted(perdas)))
+
+
+def atualizar(con, log, baixar=True, forcar=False):
     """Passo da rotina diária (commpra.atualizar): baixa atos e tabelas novos, recalcula e só regrava a tabela
     se algo mudou (novo PMPF, nova alíquota ou nova semana de distribuição)."""
     if baixar:
@@ -157,34 +181,44 @@ def atualizar(con, log, baixar=True):
                 log(con, "icms_st_etanol", "baixado", f"{n} tabela(s) nova(s) da Fecombustíveis")
         except Exception as e:  # noqa: BLE001
             log(con, "icms_st_etanol", "erro", f"tabelas da Fecombustíveis: {e}")
+            return False
     try:
-        bruto = pmpf.coletar(log=lambda *_: None)      # só baixa atos ainda não guardados
+        bruto = pmpf.coletar(log=lambda *_: None, baixar=baixar)
     except Exception as e:  # noqa: BLE001
         log(con, "icms_st_etanol", "erro", f"atos do CONFAZ: {e}")
-        return
+        return False
     df = montar(pmpf.serie(bruto), serie_aliquotas(aliquotas.tabela(log=lambda *_: None)), dist_mensal(con),
                 dt.date.today())
-    for a in conferir(df, dt.date.today()):
-        log(con, "icms_st_etanol", "aviso", a)
     atual = con.execute("SELECT * FROM icms_st_etanol").df()
     for c in ("vigencia_inicio", "vigencia_fim"):
-        atual[c] = pd.to_datetime(atual[c]).dt.date.where(atual[c].notna(), None)
-    if _iguais(df, atual):
+        atual[c] = pd.to_datetime(atual[c]).dt.date.astype(object).where(atual[c].notna(), None)
+    validar_cobertura(df, atual, dt.date.today())
+    for a in conferir(df, dt.date.today()):
+        log(con, "icms_st_etanol", "aviso", a)
+    if not forcar and _iguais(df, atual):
         log(con, "icms_st_etanol", "verificado", "sem mudanças")
-        return
+        return True
     gravar(con, df)
     log(con, "icms_st_etanol", "carregado", f"{len(df)} períodos, {df.uf.nunique()} UFs, até {df.vigencia_inicio.max()}")
+    return True
 
 
 def main():
     from ..atualizar import _log
     con = carga.conectar()
-    if "--forcar" in sys.argv:
-        con.execute("DELETE FROM icms_st_etanol")
-    atualizar(con, _log, baixar="--sem-baixar" not in sys.argv)
-    print(con.execute("SELECT uf, round(icms_st_por_litro, 3) FROM icms_st_etanol WHERE vigencia_fim IS NULL "
-                      "ORDER BY 1").df().set_index("uf").T.to_string())
+    try:
+        ok = atualizar(con, _log, baixar="--sem-baixar" not in sys.argv, forcar="--forcar" in sys.argv)
+        if not ok:
+            return 1
+        print(con.execute("SELECT uf, round(icms_st_por_litro, 3) FROM icms_st_etanol WHERE vigencia_fim IS NULL "
+                          "ORDER BY 1").df().set_index("uf").T.to_string())
+        return 0
+    except Exception as e:
+        _log(con, "icms_st_etanol", "erro", f"falha no ICMS-ST do etanol: {e}")
+        return 1
+    finally:
+        con.close()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

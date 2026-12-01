@@ -292,6 +292,7 @@ class IcmsStEtanol(unittest.TestCase):
         log = lambda con, f, a, d: logs.append(a)  # noqa: E731
         with mock.patch.object(st.pmpf, "coletar", return_value=bruto), \
                 mock.patch.object(st.aliquotas, "tabela", return_value=ed), \
+                mock.patch.object(st.aliquotas, "UFS", ["SP"]), \
                 mock.patch.object(st.dt, "date", wraps=dt.date) as data:
             data.today.return_value = D(2020, 9, 10)
             st.atualizar(con, log, baixar=False)

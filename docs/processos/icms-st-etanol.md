@@ -8,7 +8,7 @@ Gasolina e diesel **não** precisam do ajuste. Desde 2023, o ICMS deles é monof
 
 ## Quem faz e quando
 
-- **Automático:** a rotina diária (`commpra.atualizar`, às 8h e às 20h pelo launchd) roda `commpra.icms.st` depois da carga da ANP. Ela baixa os atos novos do CONFAZ e a tabela do mês da Fecombustíveis, recalcula a tabela e só a regrava se algo mudou (PMPF, alíquota ou média mensal da distribuição).
+- **Automático:** a rotina diária (`commpra.atualizar`, às 8h e às 20h pelo launchd) roda `commpra.icms.st` depois da carga da ANP. Ela baixa os atos novos do CONFAZ, revalida os já guardados a cada 24 horas e procura a tabela do mês da Fecombustíveis. Recalcula a tabela e só a regrava se valores ou fontes mudarem.
 - **Revisão:** o responsável pelo produto confere, uma vez por mês, os avisos e as mudanças de alíquota.
 - **Controle:** a tabela `carga_log` recebe `fonte='icms_st_etanol'` com `acao` = `carregado` (tabela regravada), `verificado` (sem mudanças), `baixado` (tabela nova da Fecombustíveis), `aviso` (conferências do passo 5) ou `erro` (a rotina sai com código 1).
 
@@ -34,10 +34,10 @@ ICMS-ST a somar ao preço ANP               = aliquota × PMPF − ICMS próprio
 
 ## Passo a passo (a cada execução)
 
-1. Baixar os Atos COTEPE/PMPF ainda não guardados e a edição da Fecombustíveis do mês corrente (as lacunas antigas não voltam a ser procuradas; `python -m commpra.icms.aliquotas --tudo` procura de novo).
+1. Baixar os Atos COTEPE/PMPF ainda não guardados, revalidar os guardados há pelo menos 24 horas e procurar a edição da Fecombustíveis do mês corrente (as lacunas antigas não voltam a ser procuradas; `python -m commpra.icms.aliquotas --tudo` procura de novo). Atos já conhecidos continuam na coleta mesmo quando deixam de aparecer no índice.
 2. Montar a série de PMPF e a de alíquotas efetivas por UF e calcular `icms_st_por_litro` por UF e período (ver Implementação).
-3. Conferir: nenhuma UF sem período vigente, PMPF vigente entre R$ 2 e R$ 8/l, variação do último PMPF abaixo de 20%. O que fugir disso vai para `carga_log` como `aviso`.
-4. Comparar com a tabela gravada e regravá-la inteira só se houver diferença.
+3. Exigir períodos vigentes para as 27 UFs e preservar o início da cobertura histórica existente. Coleta vazia ou incompleta interrompe a atualização com erro, preservando a tabela anterior. PMPF vigente fora de R$ 2–8/l e variação acima de 20% continuam gerando avisos para revisão.
+4. Comparar com a tabela gravada e substituí-la em uma transação só se houver diferença (ou `--forcar`). Falhas na inserção revertem a operação inteira. Falhas na coleta não iniciam a substituição.
 
 Revisão mensal (pessoa): ler os avisos e as `observacao` novas, conferir na legislação as mudanças de alíquota e, se uma edição da Fecombustíveis estiver errada, registrar a correção aqui.
 
@@ -49,14 +49,23 @@ A carga inicial cobre desde **agosto de 2020**, início da série semanal de dis
 
 ```
 .venv/bin/python -m commpra.icms.st              # o mesmo passo da rotina diária, avulso
-.venv/bin/python -m commpra.icms.st --sem-baixar # só recalcula
-.venv/bin/python -m commpra.icms.st --forcar     # regrava mesmo sem mudança
+.venv/bin/python -m commpra.icms.st --sem-baixar # recalcula só com o cache local, sem rede
+.venv/bin/python -m commpra.icms.st --forcar     # regrava após validar; nunca apaga antes da coleta
+.venv/bin/python -m commpra.icms.pmpf --tudo    # revalida imediatamente todos os atos do CONFAZ
 ```
 
 - **PMPF** (`commpra/icms/pmpf.py`): lista de atos em https://www.confaz.fazenda.gov.br/legislacao/atos-pmpf (uma página por ano). Lê a coluna AEHC de cada ato. A vigência vem de "a partir do dia…"; atos que só alteram outro ato valem a partir da publicação no DOU. Tabelas de retificação ("leia-se") substituem as anteriores; "***" (não alterado) é ignorado. HTML guardado em `data/raw/confaz/`. 221 atos desde 2020.
 - **Alíquota** (`commpra/icms/aliquotas.py`): em vez de ler a legislação das 27 UFs, usa as tabelas mensais "Tributação dos Combustíveis por Estado" da Fecombustíveis/CNC, que trazem por UF a alíquota, o PMPF e o ICMS por litro do etanol hidratado. A **alíquota efetiva** gravada é ICMS por litro ÷ PMPF, que já considera reduções de base (MT: base de 50% do PMPF, então 17% vira 8,5%). PDFs guardados em `data/raw/fecombustiveis/`. Cada edição vale a partir da data de referência (dia 1º, às vezes dia 16).
 - **Preço de distribuição:** média das semanas oficiais da ANP da UF no mês. No mês corrente, a média é parcial e muda a cada semana publicada; a rotina diária recalcula.
 - **Períodos:** um novo começa a cada mudança de PMPF, de alíquota ou de mês. ICMS-ST negativo (distribuição acima do PMPF) vira zero.
+
+### Recuperação e fontes guardadas
+
+- `--sem-baixar` dispensa tanto o índice e os atos do CONFAZ quanto os downloads da Fecombustíveis. Se não houver cache suficiente, termina com erro; não presume ausência de mudança.
+- `--forcar` ignora somente a comparação com a tabela vigente. Não ignora validações nem apaga dados antecipadamente. A execução avulsa e a rotina diária retornam código de saída 1 em caso de falha.
+- O coletor mantém `data/raw/confaz/fontes.json` com as URLs originais. O cache legado também funciona offline: a URL é lida do link canônico do HTML.
+- Quando um ato muda no mesmo endereço, a versão anterior é preservada em `data/raw/confaz/historico/<ato>/<sha256>.html`. Downloads substituem o cache de forma atômica; uma resposta inválida ou que perde valores de UFs não substitui o arquivo anterior.
+- Os PDFs da Fecombustíveis mantêm a política de procurar edições novas; a revalidação de 24 horas aplica-se aos atos do CONFAZ.
 
 ### Lacunas e regras adotadas (registradas em `observacao`)
 

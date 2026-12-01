@@ -8,9 +8,14 @@ original. O HTML de cada ato fica guardado em data/raw/confaz/ (fonte para audit
 """
 import datetime as dt
 import html
+import hashlib
+import json
+import os
 import re
 import sys
+import tempfile
 import time
+from html.parser import HTMLParser
 
 import pandas as pd
 import requests
@@ -21,6 +26,7 @@ UA = {"User-Agent": "commpra-coletor/1.0 (dados abertos; consulta PMPF)"}
 INDICE = "https://www.confaz.fazenda.gov.br/legislacao/atos-pmpf"
 PASTA = RAIZ / "data" / "raw" / "confaz"
 ANO_INICIAL = 2020
+REVALIDAR_SEGUNDOS = 24 * 60 * 60
 MESES = {m: i + 1 for i, m in enumerate(
     ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
      "novembro", "dezembro"])}
@@ -122,13 +128,86 @@ def serie(df: pd.DataFrame) -> pd.DataFrame:
     return d.reset_index(drop=True)
 
 
-def coletar(tudo=False, log=print) -> pd.DataFrame:
-    PASTA.mkdir(parents=True, exist_ok=True)
+class _UrlLocal(HTMLParser):
+    """Recupera a URL original dos HTMLs guardados antes do manifesto de fontes."""
+    def __init__(self):
+        super().__init__()
+        self.url = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "link" and a.get("rel") == "canonical":
+            self.url = a.get("href")
+        elif not self.url and tag == "meta" and a.get("property") == "og:url":
+            self.url = a.get("content")
+
+
+def _escrever_atomico(arq, conteudo):
+    with tempfile.NamedTemporaryFile(dir=arq.parent, delete=False) as f:
+        tmp = f.name
+    try:
+        with open(tmp, "wb") as f:
+            f.write(conteudo)
+        os.replace(tmp, arq)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _fontes_locais():
+    manifesto = PASTA / "fontes.json"
+    fontes = json.loads(manifesto.read_text(encoding="utf-8")) if manifesto.exists() else {}
+    for arq in sorted(PASTA.glob("*.html")):
+        if arq.name not in fontes:
+            parser = _UrlLocal()
+            parser.feed(arq.read_text(encoding="utf-8"))
+            if not parser.url:
+                raise ValueError(f"URL original ausente no cache: {arq.name}")
+            fontes[arq.name] = parser.url
+    return fontes
+
+
+def coletar(tudo=False, log=print, baixar=True) -> pd.DataFrame:
+    """Lê o cache sem rede quando baixar=False. Online, revalida cada ato a cada 24h
+    (ou imediatamente com tudo=True), incluindo URLs já conhecidas. Guarda as versões anteriores."""
+    if baixar:
+        PASTA.mkdir(parents=True, exist_ok=True)
+    fontes = _fontes_locais()
+    if baixar:
+        urls = listar_atos()
+        if not urls:
+            raise ValueError("CONFAZ: índice sem atos; cache e tabela anterior preservados")
+        # Uma lista parcial não deve apagar os atos anteriormente coletados.
+        for url in urls:
+            nome = re.sub(r"[^A-Za-z0-9_-]+", "_", url.split("/atos-pmpf/")[1]) + ".html"
+            fontes[nome] = url
+        _escrever_atomico(PASTA / "fontes.json", json.dumps(fontes, ensure_ascii=False).encode("utf-8"))
+    if not fontes:
+        raise ValueError("CONFAZ: nenhum ato no cache; execute uma coleta online primeiro")
     regs = []
-    for url in listar_atos():
-        arq = PASTA / (re.sub(r"[^A-Za-z0-9_-]+", "_", url.split("/atos-pmpf/")[1]) + ".html")
-        if tudo or not arq.exists():
-            arq.write_text(_get(url), encoding="utf-8")
+    for nome, url in sorted(fontes.items()):
+        arq = PASTA / nome
+        if baixar and (tudo or not arq.exists() or time.time() - arq.stat().st_mtime >= REVALIDAR_SEGUNDOS):
+            novo = _get(url)
+            a = ler_ato(url, novo)
+            if not a["numero"] and not a["aehc"]:
+                raise ValueError(f"CONFAZ: resposta não reconhecida como ato: {url}")
+            antigo = arq.read_bytes() if arq.exists() else None
+            conteudo = novo.encode("utf-8")
+            if antigo is not None and antigo != conteudo:
+                anterior = ler_ato(url, antigo.decode("utf-8"))
+                if set(anterior["aehc"]) - set(a["aehc"]):
+                    raise ValueError(f"CONFAZ: ato perdeu valores de UFs; cache anterior preservado: {url}")
+                historico = PASTA / "historico" / arq.stem
+                historico.mkdir(parents=True, exist_ok=True)
+                copia = historico / (hashlib.sha256(antigo).hexdigest() + ".html")
+                if not copia.exists():
+                    _escrever_atomico(copia, antigo)
+                log(f"  ato revisado: {url}")
+            if antigo != conteudo:
+                _escrever_atomico(arq, conteudo)
+            else:
+                os.utime(arq, None)  # revalidado, ainda que os bytes não tenham mudado
             time.sleep(0.5)
         a = ler_ato(url, arq.read_text(encoding="utf-8"))
         if not a["aehc"]:
@@ -137,8 +216,9 @@ def coletar(tudo=False, log=print) -> pd.DataFrame:
         for uf, p in a["aehc"].items():
             regs.append({"uf": uf, "vigencia_inicio": a["vigencia"], "pmpf": p, "ato": a["numero"],
                          "vigencia_de": a["vigencia_de"], "publicado": a["publicado"], "url": url})
-    df = pd.DataFrame(regs)
-    return df
+    if not regs:
+        raise ValueError("CONFAZ: nenhum valor de AEHC legível; tabela anterior preservada")
+    return pd.DataFrame(regs)
 
 
 def main():
