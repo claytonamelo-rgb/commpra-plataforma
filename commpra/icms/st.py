@@ -180,13 +180,18 @@ def atualizar(con, log, baixar=True, forcar=False):
             if n:
                 log(con, "icms_st_etanol", "baixado", f"{n} tabela(s) nova(s) da Fecombustíveis")
         except Exception as e:  # noqa: BLE001
-            log(con, "icms_st_etanol", "erro", f"tabelas da Fecombustíveis: {e}")
-            return False
+            # segue com as tabelas já guardadas: a alíquota muda pouco, e a média da distribuição precisa ser
+            # recalculada mesmo assim
+            log(con, "icms_st_etanol", "erro", f"tabelas da Fecombustíveis (usadas as já guardadas): {e}")
+    avisos = []
     try:
-        bruto = pmpf.coletar(log=lambda *_: None, baixar=baixar)
+        bruto = pmpf.coletar(log=lambda *_: None, baixar=baixar, avisos=avisos)
     except Exception as e:  # noqa: BLE001
         log(con, "icms_st_etanol", "erro", f"atos do CONFAZ: {e}")
         return False
+    finally:
+        for acao, msg in avisos:
+            log(con, "icms_st_etanol", acao, msg)
     df = montar(pmpf.serie(bruto), serie_aliquotas(aliquotas.tabela(log=lambda *_: None)), dist_mensal(con),
                 dt.date.today())
     atual = con.execute("SELECT * FROM icms_st_etanol").df()
@@ -204,11 +209,12 @@ def atualizar(con, log, baixar=True, forcar=False):
 
 
 def main():
-    from ..atualizar import _log
+    from ..atualizar import ERROS, _log
+    ERROS.clear()
     con = carga.conectar()
     try:
         ok = atualizar(con, _log, baixar="--sem-baixar" not in sys.argv, forcar="--forcar" in sys.argv)
-        if not ok:
+        if not ok or ERROS:
             return 1
         print(con.execute("SELECT uf, round(icms_st_por_litro, 3) FROM icms_st_etanol WHERE vigencia_fim IS NULL "
                           "ORDER BY 1").df().set_index("uf").T.to_string())

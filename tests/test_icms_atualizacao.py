@@ -37,15 +37,22 @@ class CacheConfaz(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def expirar(self):
-        vencido = time.time() - pmpf.REVALIDAR_SEGUNDOS - 1
+    def expirar(self, segundos=None):
+        vencido = time.time() - (segundos or pmpf.REVALIDAR_ANTIGOS_DIAS * 86400) - 1
         os.utime(self.arq, (vencido, vencido))
 
+    def recente(self):
+        """O ato de teste (01/2026) passa a contar como recente."""
+        patch = mock.patch.object(pmpf, "RECENTES_DIAS", 100000)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_retificacao_mesma_url_preserva_fonte_anterior(self):
+        self.recente()
         with mock.patch.object(pmpf, "listar_atos", return_value=[URL]), \
                 mock.patch.object(pmpf, "_get", side_effect=[ato(), ato("4,50")]) as get:
             self.assertEqual(pmpf.coletar().pmpf.iloc[0], 4)
-            self.expirar()
+            self.expirar(pmpf.REVALIDAR_SEGUNDOS)
             self.assertEqual(pmpf.coletar().pmpf.iloc[0], 4.5)
             self.assertEqual(pmpf.coletar().pmpf.iloc[0], 4.5)
             self.assertEqual(get.call_count, 2)  # não baixa outra vez antes das 24h
@@ -90,20 +97,52 @@ class CacheConfaz(unittest.TestCase):
     def test_resposta_invalida_preserva_cache(self):
         self.arq.write_text(ato())
         self.expirar()
+        avisos = []
         with mock.patch.object(pmpf, "listar_atos", return_value=[URL]), \
                 mock.patch.object(pmpf, "_get", return_value="<html>Indisponível</html>"):
-            with self.assertRaisesRegex(ValueError, "não reconhecida"):
-                pmpf.coletar()
+            self.assertEqual(pmpf.coletar(avisos=avisos).pmpf.iloc[0], 4)    # segue com o cache
         self.assertEqual(self.arq.read_text(), ato())
+        self.assertEqual(avisos[0][0], "aviso")
+        self.assertIn("não reconhecida", avisos[0][1])
 
     def test_ato_perdendo_uf_preserva_cache(self):
         self.arq.write_text(ato())
         self.expirar()
+        avisos = []
         with mock.patch.object(pmpf, "listar_atos", return_value=[URL]), \
                 mock.patch.object(pmpf, "_get", return_value=ato(uf="RJ")):
-            with self.assertRaisesRegex(ValueError, "perdeu valores"):
-                pmpf.coletar()
+            self.assertEqual(set(pmpf.coletar(avisos=avisos).uf), {"SP"})
         self.assertEqual(self.arq.read_text(), ato())
+        self.assertIn("perdeu valores", avisos[0][1])
+
+    def test_ato_novo_que_falha_fica_de_fora_com_erro(self):
+        self.arq.write_text(ato())
+        outra = URL.replace("pmpf1_26", "pmpf2_26")
+        avisos = []
+        with mock.patch.object(pmpf, "listar_atos", return_value=[URL, outra]), \
+                mock.patch.object(pmpf, "_get", side_effect=ConnectionError("timeout")):
+            df = pmpf.coletar(avisos=avisos)
+        self.assertEqual(set(df.url), {URL})
+        self.assertEqual([a for a, _ in avisos], ["erro"])
+        self.assertIn(outra, avisos[0][1])
+
+    def test_antigos_revalidados_aos_poucos_e_recentes_por_dia(self):
+        fontes = {}
+        for i in range(15):
+            u = URL.replace("pmpf1_26", f"pmpf{i}_20")
+            arq = self.pasta / f"2020_pmpf{i}_20.html"
+            arq.write_text(ato().replace(URL, u).replace("2026", "2020").replace("02.01.2020", "02.01.20"))
+            os.utime(arq, (time.time() - (40 + i) * 86400,) * 2)        # 40 a 54 dias
+            fontes[arq.name] = u
+        self.arq.write_text(ato())                                       # publicado há poucos dias
+        os.utime(self.arq, (time.time() - 2 * 86400,) * 2)
+        fontes[self.arq.name] = URL
+        with mock.patch.object(pmpf, "RECENTES_DIAS", (dt.date.today() - dt.date(2026, 1, 16)).days + 1):
+            sel = pmpf._a_revalidar(fontes, tudo=False)       # o ato de 2026 é recente; os de 2020, antigos
+        self.assertIn(self.arq.name, sel)
+        self.assertEqual(len(sel - {self.arq.name}), pmpf.MAX_ANTIGOS_POR_EXECUCAO)
+        self.assertIn("2020_pmpf14_20.html", sel)                       # os mais velhos primeiro
+        self.assertEqual(len(pmpf._a_revalidar(fontes, tudo=True)), 16)
 
 
 def tabela():
@@ -196,12 +235,22 @@ class AtualizacaoProtegida(unittest.TestCase):
         self.assertFalse(st.pmpf.coletar.call_args.kwargs["baixar"])
         self.igual_antes()
 
-    def test_falha_fecombustiveis_interrompe_sem_regravar(self):
-        with mock.patch.object(st.aliquotas, "baixar", side_effect=ConnectionError("offline")), \
-                mock.patch.object(st.pmpf, "coletar") as coletar:
-            self.assertFalse(st.atualizar(self.con, self.log, forcar=True))
-        coletar.assert_not_called()
+    def test_falha_fecombustiveis_recalcula_com_tabelas_guardadas(self):
+        self.preparar(self.df)
+        with mock.patch.object(st.aliquotas, "baixar", side_effect=ConnectionError("offline")):
+            self.assertTrue(st.atualizar(self.con, self.log))
+        self.assertEqual([a for a, _ in self.logs], ["erro", "verificado"])
+        st.pmpf.coletar.assert_called_once()
         self.igual_antes()
+
+    def test_avisos_do_confaz_vao_para_o_log(self):
+        self.preparar(self.df)
+        def coletar(avisos, **kw):
+            avisos.append(("aviso", "CONFAZ: x: timeout; mantida a cópia guardada"))
+            return pd.DataFrame()
+        st.pmpf.coletar.side_effect = coletar
+        self.assertTrue(st.atualizar(self.con, self.log, baixar=False))
+        self.assertEqual([a for a, _ in self.logs], ["aviso", "verificado"])
 
     def test_cli_forcar_offline_retorna_erro_preservando_tabela(self):
         class Conexao:

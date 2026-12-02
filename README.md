@@ -41,7 +41,7 @@ Na primeira vez, `commpra.atualizar --forcar` baixa todos os arquivos da ANP (ce
 - **Logs:** a saída de cada execução vai para `logs/atualizar-AAAA-MM.log`. Cada etapa também fica na tabela `carga_log` do banco.
 - **Falhas:** qualquer erro (página fora do ar, download incompleto, falha na carga, na estimativa ou no ICMS-ST do etanol) é registrado com ação `erro`, e a rotina termina com código de saída 1. Para ver os últimos: `SELECT * FROM carga_log WHERE acao = 'erro' ORDER BY 1 DESC LIMIT 20`.
 - **Recuperação:** uma carga que falhou fica pendente (`fonte_arquivo.carregado_em` vazio ou anterior ao download) e é refeita sozinha na execução seguinte, mesmo sem arquivo novo. Para forçar tudo de novo: `--forcar`.
-- **Proteção do ICMS-ST:** coleta incompleta preserva a tabela anterior; os atos do CONFAZ são revalidados a cada 24 horas. O comando `python -m commpra.icms.st --sem-baixar` recalcula sem rede; `--forcar` regrava apenas depois das validações, dentro de uma transação.
+- **Proteção do ICMS-ST:** coleta incompleta preserva a tabela anterior; os atos do CONFAZ recentes são revalidados todo dia e os antigos em rodízio mensal; falha num ato isolado vira aviso e não interrompe a rotina. O comando `python -m commpra.icms.st --sem-baixar` recalcula sem rede; `--forcar` regrava apenas depois das validações, dentro de uma transação.
 - **Maquete:** depois de uma atualização, `design/maquete-painel/exportar_dados.py` gera os JSON da maquete (ver a linha da pasta na tabela acima).
 
 ## Regras de negócio
